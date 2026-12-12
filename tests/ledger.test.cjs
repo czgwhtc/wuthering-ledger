@@ -14,7 +14,7 @@ function setup({ splash = false, readyState = 'complete' } = {}) {
       elements.set(id, { id, value: '', innerHTML: '', textContent: '', options: [],
         classList: { add: x => classes.add(x), remove: x => classes.delete(x),
           contains: x => classes.has(x), toggle: (x, on) => on ? classes.add(x) : classes.delete(x) },
-        style: {}, setAttribute(k,v) { this[k] = String(v); }, addEventListener() {}, focus() {}, showModal() { this.open = true; }, close() { this.open = false; }, remove() { this.removed = true; },
+        style: {}, append() {}, setAttribute(k,v) { this[k] = String(v); }, addEventListener() {}, focus() {}, showModal() { this.open = true; }, close() { this.open = false; }, remove() { this.removed = true; },
       });
     }
     return elements.get(id);
@@ -264,8 +264,12 @@ test('calendar aggregates per day and type without combining income with expense
   assert.ok(html.includes('-5.00'));
   assert.ok(html.includes('+9.00'));
   assert.ok(html.includes('-6.00'));
-  assert.ok(html.includes('4 笔'));
-  assert.ok(!html.includes('data-id="e"'));
+  assert.ok(!html.includes('data-id='));
+  c.run("openCalendarDay('2026-11-10')");
+  assert.equal(c.element('calendar-dialog').open, true);
+  assert.match(c.element('calendar-totals').innerHTML, /4 笔.*40\.50.*9\.00/);
+  assert.ok(c.element('calendar-rows').innerHTML.includes('data-id="a"'));
+  assert.ok(!c.element('calendar-rows').innerHTML.includes('data-id="e"'));
 });
 
 test('calendar includes leap day, custom periods across years and empty periods', () => {
@@ -385,4 +389,93 @@ test('wallpaper pinning ignores late images and persists brightness and transpar
   assert.equal(styles['--glass-bg'], 'rgba(7,11,20,0.2)');
   c.run("wallpaper.fixed = ''; scheduleWallpaper()");
   assert.notEqual(c.run('bgTimer'), null);
+});
+
+test('calendar selection carries into a new draft and never overwrites an edit date', () => {
+  const c = setup();
+  c.run(`pickRandomCharaArt = () => {}; state.tab = 'list'; monthlyLayout = 'calendar';
+    state.viewMonth = '2026-10'; openCalendarDay('2026-10-04');`);
+  assert.match(c.element('calendar-rows').innerHTML, /还没有账单/);
+  c.run('openSheet(null)');
+  assert.equal(c.element('calendar-dialog').open, false);
+  assert.equal(c.element('date-input').value, '2026-10-04');
+  c.element('amount-input').value = '5.10';
+  c.run('saveSheet()');
+  assert.equal(c.run('state.data.records[0].date'), '2026-10-04');
+  c.run("openCalendarDay('2026-10-05'); openSheet(state.data.records[0])");
+  assert.equal(c.element('date-input').value, '2026-10-04');
+  c.run("monthlyLayout = 'list'; openSheet(null)");
+  assert.equal(c.element('date-input').value, '2026-11-10');
+});
+
+test('comparison uses equal elapsed days, including custom periods and leap months', () => {
+  const c = setup();
+  c.sandbox.records = [record('a', '2026-11-10', 510), record('b', '2026-10-10', 600),
+    record('c', '2026-11-11'), record('d', '2026-10-11'), record('e', '2026-11-03', 300, 'income')];
+  c.run('state.data.records = records');
+  assert.match(c.run("periodComparison('2026-11')"), /少花 ¥0.90/);
+  assert.equal(c.run("periodComparison('2026-12')"), '');
+  assert.match(c.run("periodComparison('2024-03')"), /3\/1 – 3\/29/);
+  c.run('state.data.settings.monthStartOn = true; state.data.settings.monthStartDay = 15');
+  const html = c.run("periodComparison('2026-10')");
+  assert.match(html, /比上期同期/);
+  assert.match(html, /10\/15 – 11\/10/);
+  assert.match(html, /9\/15 – 10\/11/);
+});
+
+test('trash survives reload locally and is excluded from backups and cloud payloads', () => {
+  const c = setup();
+  c.sandbox.records = ['a','b'].map(id => record(id, '2026-11-10'));
+  c.run(`state.data.records = records; deleteRecordsWithUndo(new Set(['a','b'])); loadData();
+    let backup; downloadFile = (name, text) => backup = JSON.parse(text); exportJSON();
+    const cloud = buildSyncPayload().profiles['默认'];`);
+  assert.equal(c.run('state.data.trash.length'), 2);
+  assert.ok(c.run('!backup.trash && !cloud.trash && cloud.deleted.a && !backup.records.length'));
+  c.run("state.profileName = '旅行'; loadData()");
+  assert.equal(c.run('state.data.trash.length'), 0);
+  c.run("state.profileName = '默认'; loadData(); restoreTrash(new Set(['a']), state.data.deleted.a)");
+  assert.equal(c.run('state.data.records[0].id'), 'a');
+  assert.equal(c.run('mergeProfileData(state.data, cloud).records.length'), 1);
+  assert.equal(c.run('state.data.trash.length'), 1);
+  c.run('state.data.deleted.b = state.data.trash[0].deletedAt = Date.now() - TRASH_TTL; saveData(); loadData()');
+  assert.equal(c.run('state.data.trash.length'), 0);
+  assert.equal(c.run('JSON.parse(localStorage.getItem(dataKey())).trash.length'), 0);
+});
+
+test('failed storage writes leave both deletion and recovery unchanged', () => {
+  const c = setup();
+  c.sandbox.records = [record('a', '2026-11-10')];
+  c.run(`state.data.records = records; const write = localStorage.setItem;
+    const fail = () => { throw Error('quota'); }; localStorage.setItem = fail;
+    deleteRecordsWithUndo(new Set(['a']));`);
+  assert.ok(c.run('state.data.records.length === 1 && !state.data.trash.length'));
+  c.run(`localStorage.setItem = write; deleteRecordsWithUndo(new Set(['a']));
+    localStorage.setItem = fail; restoreTrash(new Set(['a']), state.data.deleted.a)`);
+  assert.ok(c.run('!state.data.records.length && state.data.trash.length === 1'));
+});
+
+test('wallpaper opens and closes on a nearby double tap, ignoring interactive controls', () => {
+  const c = setup(), viewer = c.element('wallpaper-viewer');
+  c.sandbox.document.body = c.element('body');
+  c.run('initWallpaperViewer()');
+  const tap = (timeStamp, target, clientX = 10) => c.listeners.click[0]({timeStamp, target, clientX, clientY: 10});
+  const button = {closest: () => true}, blank = {closest: () => null};
+  tap(10, button); tap(130, button); tap(200, blank); tap(300, blank, 90);
+  assert.ok(!viewer.open);
+  tap(700, blank); tap(900, blank);
+  assert.ok(viewer.open);
+  tap(1200, viewer); tap(1320, viewer);
+  assert.ok(!viewer.open);
+});
+
+test('manual recovery reduces the active undo count without duplicating restored rows', () => {
+  const c = setup();
+  c.sandbox.records = ['a','b'].map(id => record(id, '2026-11-10'));
+  c.run("state.data.records = records; deleteRecordsWithUndo(new Set(['a','b'])); restoreTrash(new Set(['a']), state.data.deleted.a)");
+  assert.equal(c.element('delete-undo-message').textContent, '已删除 1 笔账单');
+  c.run('undoRecordDeletion()');
+  assert.equal(c.run('state.data.records.length'), 2);
+  c.run("deleteRecordsWithUndo(new Set(['a'])); restoreTrash(new Set(['a']), state.data.deleted.a)");
+  assert.equal(c.element('delete-undo').hidden, true);
+  assert.equal(c.run('deleteUndo'), null);
 });

@@ -61,95 +61,186 @@ function catOf(type, key) {
     { key: 'other', name: '未知', icon: '❔', color: '#94a3b8' };
 }
 
-/* ==================== 背景图（39 位五星限定角色官方海报，随机展示） ==================== */
+/* ==================== 背景图（固定或随机轮换） ==================== */
 const BACKGROUNDS = [
-  { file: 'assets/bg-01.jpg', pos: '50% 30%' }, // 忌炎
-  { file: 'assets/bg-02.jpg', pos: '50% 30%' }, // 吟霖
-  { file: 'assets/bg-03.jpg', pos: '50% 30%' }, // 今汐
-  { file: 'assets/bg-04.jpg', pos: '50% 30%' }, // 长离
-  { file: 'assets/bg-05.jpg', pos: '50% 30%' }, // 折枝
-  { file: 'assets/bg-06.jpg', pos: '50% 30%' }, // 相里要
-  { file: 'assets/bg-07.jpg', pos: '50% 30%' }, // 椿
-  { file: 'assets/bg-08.jpg', pos: '50% 30%' }, // 守岸人
-  { file: 'assets/bg-09.jpg', pos: '50% 30%' }, // 珂莱塔
-  { file: 'assets/bg-10.jpg', pos: '50% 30%' }, // 洛可可
-  { file: 'assets/bg-11.jpg', pos: '50% 30%' }, // 菲比
-  { file: 'assets/bg-12.jpg', pos: '50% 30%' }, // 布兰特
-  { file: 'assets/bg-13.jpg', pos: '50% 30%' }, // 坎特蕾拉
-  { file: 'assets/bg-14.webp', pos: '50% 30%' }, // 赞妮
-  { file: 'assets/bg-15.webp', pos: '50% 30%' }, // 夏空
-  { file: 'assets/bg-16.webp', pos: '50% 30%' }, // 卡提希娅
-  { file: 'assets/bg-17.webp', pos: '50% 30%' }, // 露帕
-  { file: 'assets/bg-18.webp', pos: '50% 30%' }, // 弗洛洛
-  { file: 'assets/bg-19.webp', pos: '50% 30%' }, // 奥古斯塔
-  { file: 'assets/bg-20.webp', pos: '50% 30%' }, // 尤诺
-  { file: 'assets/bg-21.webp', pos: '50% 30%' }, // 嘉贝莉娜
-  { file: 'assets/bg-22.webp', pos: '50% 30%' }, // 仇远
-  { file: 'assets/bg-23.webp', pos: '50% 30%' }, // 千咲
-  { file: 'assets/bg-24.webp', pos: '50% 30%' }, // 琳奈
-  { file: 'assets/bg-25.webp', pos: '50% 30%' }, // 莫宁
-  { file: 'assets/bg-26.webp', pos: '50% 30%' }, // 爱弥斯
-  { file: 'assets/bg-27.webp', pos: '50% 30%' }, // 陆赫斯
-  { file: 'assets/bg-28.webp', pos: '50% 30%' }, // 西格莉卡
-  { file: 'assets/bg-29.webp', pos: '50% 30%' }, // 绯雪
-  { file: 'assets/bg-30.webp', pos: '50% 30%' }, // 达妮娅
-  { file: 'assets/bg-31.webp', pos: '50% 30%' }, // 丽贝卡
-  { file: 'assets/bg-32.webp', pos: '50% 30%' }, // 露西
-  { file: 'assets/bg-33.webp', pos: '50% 30%' }, // 洛瑟菈
-  { file: 'assets/bg-34.webp', pos: '50% 30%' }, // 穗穗
-  { file: 'assets/bg-35.webp', pos: '50% 30%' }, // 清宵
-  { file: 'assets/bg-36.webp', pos: '50% 30%' }, // 景燃
-  { file: 'assets/bg-37.webp', pos: '50% 30%' }, // 心
-  { file: 'assets/bg-38.webp', pos: '50% 30%' }, // 秧秧·玄翎
-  { file: 'assets/bg-39.webp', pos: '50% 30%' }, // 锁暝
+  { file: 'assets/bg-01.jpg', pos: '50% 30%', name: '忌炎' },
+  { file: 'assets/bg-02.jpg', pos: '50% 30%', name: '吟霖' },
+  { file: 'assets/bg-03.jpg', pos: '50% 30%', name: '今汐' },
+  { file: 'assets/bg-04.jpg', pos: '50% 30%', name: '长离' },
+  { file: 'assets/bg-05.jpg', pos: '50% 30%', name: '折枝' },
+  { file: 'assets/bg-06.jpg', pos: '50% 30%', name: '相里要' },
+  { file: 'assets/bg-07.jpg', pos: '50% 30%', name: '椿' },
+  { file: 'assets/bg-08.jpg', pos: '50% 30%', name: '守岸人' },
+  { file: 'assets/bg-09.jpg', pos: '50% 30%', name: '珂莱塔' },
+  { file: 'assets/bg-10.jpg', pos: '50% 30%', name: '洛可可' },
+  { file: 'assets/bg-11.jpg', pos: '50% 30%', name: '菲比' },
+  { file: 'assets/bg-12.jpg', pos: '50% 30%', name: '布兰特' },
+  { file: 'assets/bg-13.jpg', pos: '50% 30%', name: '坎特蕾拉' },
+  { file: 'assets/bg-14.webp', pos: '50% 30%', name: '赞妮' },
+  { file: 'assets/bg-15.webp', pos: '50% 30%', name: '夏空' },
+  { file: 'assets/bg-16.webp', pos: '50% 30%', name: '卡提希娅' },
+  { file: 'assets/bg-17.webp', pos: '50% 30%', name: '露帕' },
+  { file: 'assets/bg-18.webp', pos: '50% 30%', name: '弗洛洛' },
+  { file: 'assets/bg-19.webp', pos: '50% 30%', name: '奥古斯塔' },
+  { file: 'assets/bg-20.webp', pos: '50% 30%', name: '尤诺' },
+  { file: 'assets/bg-21.webp', pos: '50% 30%', name: '嘉贝莉娜' },
+  { file: 'assets/bg-22.webp', pos: '50% 30%', name: '仇远' },
+  { file: 'assets/bg-23.webp', pos: '50% 30%', name: '千咲' },
+  { file: 'assets/bg-24.webp', pos: '50% 30%', name: '琳奈' },
+  { file: 'assets/bg-25.webp', pos: '50% 30%', name: '莫宁' },
+  { file: 'assets/bg-26.webp', pos: '50% 30%', name: '爱弥斯' },
+  { file: 'assets/bg-27.webp', pos: '50% 30%', name: '陆赫斯' },
+  { file: 'assets/bg-28.webp', pos: '50% 30%', name: '西格莉卡' },
+  { file: 'assets/bg-29.webp', pos: '50% 30%', name: '绯雪' },
+  { file: 'assets/bg-30.webp', pos: '50% 30%', name: '达妮娅' },
+  { file: 'assets/bg-31.webp', pos: '50% 30%', name: '丽贝卡' },
+  { file: 'assets/bg-32.webp', pos: '50% 30%', name: '露西' },
+  { file: 'assets/bg-33.webp', pos: '50% 30%', name: '洛瑟菈' },
+  { file: 'assets/bg-34.webp', pos: '50% 30%', name: '穗穗' },
+  { file: 'assets/bg-35.webp', pos: '50% 30%', name: '清宵' },
+  { file: 'assets/bg-36.webp', pos: '50% 30%', name: '景燃' },
+  { file: 'assets/bg-37.webp', pos: '50% 30%', name: '心' },
+  { file: 'assets/bg-38.webp', pos: '50% 30%', name: '秧秧·玄翎' },
+  { file: 'assets/bg-39.webp', pos: '50% 30%', name: '锁暝' },
 ];
 
-function applyRandomBackground() {
-  const first = BACKGROUNDS[Math.floor(Math.random() * BACKGROUNDS.length)];
-  showBackground(first);
-  startBackgroundRotation();
+const WALLPAPER_KEY = 'ledger.wallpaper.v1';
+const BG_ROTATE_MS = 10000;
+const wallpaperDefaults = { fixed: '', transparency: 91, brightness: 100 };
+let wallpaper = { ...wallpaperDefaults };
+let bgCurrentFile = '', bgTimer = null, bgRequest = 0;
+
+function saveWallpaper() {
+  try { localStorage.setItem(WALLPAPER_KEY, JSON.stringify(wallpaper)); }
+  catch (e) { toast('背景设置仅本次有效，浏览器未能保存'); }
 }
 
-let bgCurrentFile = null;
-let bgFrontIsLayerA = true;
+function renderWallpaper() {
+  const current = BACKGROUNDS.find(bg => bg.file === bgCurrentFile);
+  const mode = wallpaper.fixed ? 'fixed' : 'random';
+  document.getElementById('wallpaper-current').textContent = current ? current.name : '正在加载壁纸';
+  document.getElementById('wallpaper-summary').textContent =
+    (wallpaper.fixed ? '固定 · ' + (current?.name || '加载中') : '随机轮换') + ' · 透明度 ' + wallpaper.transparency + '%';
+  for (const button of document.querySelectorAll('#wallpaper-mode button')) {
+    const active = button.dataset.mode === mode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', active);
+  }
+  for (const button of document.querySelectorAll('#wallpaper-strip button')) {
+    button.setAttribute('aria-pressed', button.dataset.file === bgCurrentFile);
+  }
+}
 
-function showBackground(bg) {
-  const layerA = document.getElementById('bg-layer');
-  const layerB = document.getElementById('bg-alt');
-  if (!layerA || !layerB) return;
-  const front = bgFrontIsLayerA ? layerA : layerB;
-  const back = bgFrontIsLayerA ? layerB : layerA;
+function applyWallpaperLevels() {
+  const { transparency, brightness } = wallpaper;
+  const style = document.documentElement.style;
+  style.setProperty('--glass-bg', 'rgba(7,11,20,' + (100 - transparency) / 100 + ')');
+  style.setProperty('--bg-brightness', brightness + '%');
+  document.getElementById('glass-transparency').value = transparency;
+  document.getElementById('glass-value').textContent = transparency + '%';
+  document.getElementById('bg-brightness').value = brightness;
+  document.getElementById('brightness-value').textContent = brightness + '%';
+  renderWallpaper();
+}
+
+function scheduleWallpaper() {
+  clearInterval(bgTimer);
+  bgTimer = null;
+  if (!wallpaper.fixed && !document.hidden) bgTimer = setInterval(randomWallpaper, BG_ROTATE_MS);
+}
+
+function showBackground(bg, pin = false) {
+  // 只展示最近一次选择，慢速图片不能覆盖后来固定的壁纸。
+  const request = ++bgRequest;
   const img = new Image();
   img.onload = () => {
-    back.style.backgroundImage = `url("${bg.file}")`;
+    if (request !== bgRequest) return;
+    const a = document.getElementById('bg-layer'), b = document.getElementById('bg-alt');
+    const [front, back] = a.classList.contains('show') ? [a, b] : [b, a];
+    back.style.backgroundImage = 'url("' + bg.file + '")';
     back.style.backgroundPosition = bg.pos;
     back.classList.add('show');
     front.classList.remove('show');
-    bgFrontIsLayerA = !bgFrontIsLayerA;
     bgCurrentFile = bg.file;
+    if (pin) {
+      wallpaper.fixed = bg.file;
+      saveWallpaper();
+    }
+    renderWallpaper();
+    scheduleWallpaper();
   };
+  img.onerror = () => {
+    if (request !== bgRequest) return;
+    if (pin || wallpaper.fixed) toast('壁纸加载失败，请联网后重试或换一张');
+    if (!bgCurrentFile) document.getElementById('wallpaper-current').textContent = '暂时无法加载壁纸';
+    scheduleWallpaper();
+  };
+  clearInterval(bgTimer);
   img.src = bg.file;
 }
 
-/* 每 BG_ROTATE_MS 自动换一张；页面切到后台时暂停，回来继续 */
-const BG_ROTATE_MS = 10000;
+function randomWallpaper() {
+  const pool = BACKGROUNDS.filter(bg => bg.file !== bgCurrentFile);
+  showBackground(pool[Math.floor(Math.random() * pool.length)], !!wallpaper.fixed);
+}
 
-function startBackgroundRotation() {
-  const next = () => {
-    let bg;
-    do {
-      bg = BACKGROUNDS[Math.floor(Math.random() * BACKGROUNDS.length)];
-    } while (BACKGROUNDS.length > 1 && bg.file === bgCurrentFile);
-    showBackground(bg);
-  };
-  let timer = setInterval(next, BG_ROTATE_MS);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      clearInterval(timer);
-      timer = null;
-    } else if (!timer) {
-      timer = setInterval(next, BG_ROTATE_MS);
+function renderWallpaperStrip() {
+  const strip = document.getElementById('wallpaper-strip');
+  if (!strip.childElementCount) {
+    strip.innerHTML = BACKGROUNDS.map(bg =>
+      '<button type="button" data-file="' + bg.file + '"><img loading="lazy" alt="" src="' + bg.file + '"><span>' + bg.name + '</span></button>'
+    ).join('');
+  }
+  renderWallpaper();
+  const selected = strip.querySelector('[aria-pressed="true"]');
+  if (selected) strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.offsetWidth) / 2;
+}
+
+function initWallpaper() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(WALLPAPER_KEY));
+    if (BACKGROUNDS.some(bg => bg.file === saved?.fixed)) wallpaper.fixed = saved.fixed;
+    for (const [key, min, max] of [['transparency', 0, 100], ['brightness', 20, 120]]) {
+      if (Number.isInteger(saved?.[key])) wallpaper[key] = Math.max(min, Math.min(max, saved[key]));
     }
+  } catch (e) { /* 使用默认值 */ }
+  applyWallpaperLevels();
+  const fixed = BACKGROUNDS.find(bg => bg.file === wallpaper.fixed);
+  if (fixed) showBackground(fixed);
+  else randomWallpaper();
+  document.addEventListener('visibilitychange', scheduleWallpaper);
+  document.getElementById('wallpaper-mode').addEventListener('click', e => {
+    const mode = e.target.closest('button')?.dataset.mode;
+    if (!mode) return;
+    if (mode === 'fixed' && !bgCurrentFile) return toast('请先选择一张壁纸');
+    ++bgRequest;
+    wallpaper.fixed = mode === 'fixed' ? bgCurrentFile : '';
+    saveWallpaper();
+    scheduleWallpaper();
+    renderWallpaper();
+    if (!bgCurrentFile) randomWallpaper();
+  });
+  document.getElementById('wallpaper-next').addEventListener('click', randomWallpaper);
+  document.getElementById('wallpaper-strip').addEventListener('click', e => {
+    const file = e.target.closest('button')?.dataset.file;
+    const bg = BACKGROUNDS.find(item => item.file === file);
+    if (bg) showBackground(bg, true);
+  });
+  for (const [id, key] of [['glass-transparency', 'transparency'], ['bg-brightness', 'brightness']]) {
+    const slider = document.getElementById(id);
+    slider.addEventListener('input', () => {
+      wallpaper[key] = +slider.value;
+      applyWallpaperLevels();
+    });
+    slider.addEventListener('change', saveWallpaper);
+  }
+  document.getElementById('wallpaper-reset').addEventListener('click', () => {
+    ++bgRequest;
+    wallpaper = { ...wallpaperDefaults };
+    applyWallpaperLevels();
+    saveWallpaper();
+    scheduleWallpaper();
+    if (!bgCurrentFile) randomWallpaper();
   });
 }
 
@@ -334,6 +425,7 @@ function deleteProfile(name) {
   exitManageMode();
   state.profiles.names = state.profiles.names.filter(n => n !== name);
   try { localStorage.removeItem(dataKey(name)); } catch (e) { /* ignore */ }
+  try { localStorage.removeItem(backupKey(name)); } catch (e) { /* ignore */ }
   if (state.profileName === name) {
     state.profileName = state.profiles.names[0];
     state.profiles.current = state.profileName;
@@ -352,7 +444,7 @@ function deleteProfile(name) {
 function defaultData() {
   return {
     version: 1, records: [], deleted: {},
-    settings: { monthlyBudget: 0, recurring: [], recurringOn: true },
+    settings: { monthlyBudget: 0, recurring: [], recurringOn: true, quickEntries: [] },
   };
 }
 
@@ -381,6 +473,8 @@ function normalizeData(obj) {
   if (obj && obj.settings && isFinite(+obj.settings.monthlyBudget)) {
     data.settings.monthlyBudget = Math.max(0, Math.round(+obj.settings.monthlyBudget));
     data.settings.budgetUpdatedAt = +obj.settings.budgetUpdatedAt || 0;
+    data.settings.quickEntries = normalizeQuickEntries(obj.settings.quickEntries);
+    data.settings.quickUpdatedAt = +obj.settings.quickUpdatedAt || 0;
     data.settings.recurringOn = obj.settings.recurringOn !== false;
     data.settings.monthStartOn = obj.settings.monthStartOn === true;
     data.settings.monthStartDay = Math.min(28, Math.max(1, +obj.settings.monthStartDay || 1));
@@ -658,6 +752,10 @@ function renderDay() {
 }
 
 function renderAll() {
+  if (document.getElementById('sheet-wrap').classList.contains('open')) {
+    renderQuickList();
+    updateQuickToggle();
+  }
   renderDay();
   renderMonthSwitchers();
   renderList();
@@ -895,8 +993,9 @@ function calendarHTML(records) {
   for (let date = start; date <= end; date = dayAdd(date, 1)) {
     const groups = [...(days.get(date) || new Map()).values()];
     const label = date.slice(5, 7) !== start.slice(5, 7) || date === start ? `${+date.slice(5, 7)}/${+date.slice(8, 10)}` : `${+date.slice(8, 10)}`;
-    cells += `<button type="button" class="calendar-day${date === todayStr() ? ' is-today' : ''}" data-calendar-date="${date}" aria-pressed="${date === calendarDate}" aria-label="${date}${date === todayStr() ? ' 今天' : ''}">
-      <span class="calendar-date">${label}</span>${groups.length ? groups.map(g => {
+    const weekdayLabel = '周' + WEEK[(count + 1) % 7];
+    cells += `<button type="button" class="calendar-day${date === todayStr() ? ' is-today' : ''}" data-calendar-date="${date}" aria-pressed="${date === calendarDate}" aria-label="${date} ${weekdayLabel}${date === todayStr() ? ' 今天' : ''}">
+      <span class="calendar-date">${label}<small class="calendar-weekday">${weekdayLabel}</small></span>${groups.length ? groups.map(g => {
         const c = catOf(g.type, g.category);
         return `<span class="calendar-category ${g.type === 'income' ? 'calendar-income' : 'calendar-expense'}"><span class="calendar-category-label">${c.avatar ? `<img class="calendar-category-avatar" src="${c.avatar}" alt="" title="${c.chara}" loading="lazy" onerror="this.outerHTML='${c.icon}'">` : `<span class="calendar-category-avatar-fallback" aria-hidden="true">${c.icon}</span>`}<span>${esc(c.name)}</span></span><strong>${g.type === 'income' ? '+' : '-'}${fmtYuan(g.cents, false)}</strong></span>`;
       }).join('') : '<span class="calendar-none">—</span>'}</button>`;
@@ -1092,6 +1191,7 @@ function barsSVG(rows) {
 }
 
 function renderMe() {
+  if (state.tab === 'me') renderBackupStatus();
   const input = document.getElementById('budget-input');
   if (document.activeElement !== input) {
     const b = state.data.settings.monthlyBudget;
@@ -1481,12 +1581,77 @@ function ybGo(delta) {
 let deleteArmed = false;
 let deleteTimer = null;
 
+function normalizeQuickEntries(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(e => e && (e.type === 'income' || e.type === 'expense') &&
+    Number.isSafeInteger(e.amountCents) && e.amountCents > 0 && e.amountCents < 1e11 &&
+    CATEGORIES[e.type].some(c => c.key === e.category))
+    .map(({ type, amountCents, category, note }) =>
+      ({ type, amountCents, category, note: String(note || '').trim().slice(0, 100) }));
+}
+
+function quickDraft() {
+  return {
+    type: state.sheetType, category: state.sheetCat,
+    amountCents: parseYuanToCents(document.getElementById('amount-input').value.trim()),
+    note: document.getElementById('note-input').value.trim(),
+  };
+}
+
+function quickIndex(draft) {
+  return (state.data.settings.quickEntries || []).findIndex(e =>
+    e.type === draft.type && e.category === draft.category &&
+    e.amountCents === draft.amountCents && e.note === draft.note);
+}
+
+function updateQuickToggle() {
+  const button = document.getElementById('quick-toggle');
+  const saved = quickIndex(quickDraft()) >= 0;
+  button.textContent = saved ? '★ 已收藏' : '☆ 收藏';
+  button.setAttribute('aria-pressed', String(saved));
+  button.title = saved ? '取消收藏' : '收藏这笔收支，方便下次填写';
+}
+
+function renderQuickList() {
+  const list = document.getElementById('quick-list');
+  const entries = state.data.settings.quickEntries || [];
+  list.hidden = !!state.editingId || !entries.length;
+  list.innerHTML = list.hidden ? '' : entries.map((entry, i) => {
+    const cat = catOf(entry.type, entry.category);
+    const sign = entry.type === 'income' ? '+' : '-';
+    return `<button type="button" class="quick-chip" data-quick="${i}">${catAvatarHTML(cat)}<span>${esc(entry.note || cat.name)}</span><b>${sign}${fmtYuan(entry.amountCents)}</b></button>`;
+  }).join('');
+}
+
+function toggleQuickEntry() {
+  const draft = quickDraft();
+  if (!draft.amountCents) { toast('先填好金额再收藏'); shake('amount-input'); return; }
+  const settings = state.data.settings;
+  const index = quickIndex(draft);
+  if (index < 0) (settings.quickEntries ||= []).unshift(draft);
+  else settings.quickEntries.splice(index, 1);
+  settings.quickUpdatedAt = Math.max(Date.now(), (settings.quickUpdatedAt || 0) + 1);
+  saveData();
+  renderQuickList();
+  updateQuickToggle();
+  toast(!state.storageOk ? '本机存储失败，请及时备份' : index < 0 ? '已收藏，下次记账可直接填入' : '已取消收藏');
+}
+
+function applyQuickEntry(index) {
+  const entry = state.data.settings.quickEntries?.[index];
+  if (!entry || state.editingId) return;
+  state.sheetType = entry.type;
+  document.getElementById('amount-input').value = (entry.amountCents / 100).toFixed(2);
+  document.getElementById('note-input').value = entry.note;
+  renderCatGrid(entry.category);
+}
+
 function openSheet(record) {
   state.editingId = record ? record.id : null;
   state.sheetFromTab = state.tab;
   state.sheetType = record ? record.type : 'expense';
   document.getElementById('sheet-title').textContent = record ? '编辑账单' : '记一笔';
-  document.getElementById('amount-input').value = record ? record.amountCents / 100 : '';
+  document.getElementById('amount-input').value = record ? String(record.amountCents / 100) : '';
   // 今日页打开时，默认日期跟随当前查看的日期
   document.getElementById('date-input').value = record ? record.date
     : (state.tab === 'day' ? state.viewDate : todayStr());
@@ -1494,9 +1659,13 @@ function openSheet(record) {
   document.getElementById('btn-delete').classList.toggle('hidden', !record);
   resetDeleteBtn();
   renderCatGrid(record ? record.category : null);
+  renderQuickList();
+  document.getElementById('sheet').scrollTop = 0;
   pickRandomCharaArt();
   document.getElementById('sheet-wrap').classList.add('open');
-  setTimeout(() => document.getElementById('amount-input').focus(), 260);
+  if (document.getElementById('quick-list').hidden) setTimeout(() => {
+    if (document.getElementById('sheet-wrap').classList.contains('open')) document.getElementById('amount-input').focus();
+  }, 260);
 }
 
 function pickRandomCharaArt() {
@@ -1539,6 +1708,7 @@ function renderCatGrid(selectedKey) {
     </button>`).join('');
   document.querySelectorAll('#sheet-type button')
     .forEach(b => b.classList.toggle('active', b.dataset.type === state.sheetType));
+  updateQuickToggle();
 }
 
 function saveSheet() {
@@ -1550,7 +1720,7 @@ function saveSheet() {
 
   if (state.editingId) {
     const r = state.data.records.find(r => r.id === state.editingId);
-    if (r) Object.assign(r, { type: state.sheetType, amountCents: cents, category: state.sheetCat, date, note, updatedAt: Date.now() });
+    if (r) Object.assign(r, { type: state.sheetType, amountCents: cents, category: state.sheetCat, date, note, updatedAt: Math.max(Date.now(), recTime(r) + 1) });
   } else {
     state.data.records.push({
       id: uid(), type: state.sheetType, amountCents: cents,
@@ -1602,9 +1772,39 @@ function downloadFile(name, content, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 3000);
 }
 
+// 本机导出记录独立于云同步数据，按账单版本比对，补记以前的日期也会计入。
+function backupKey(name = state.profileName) { return 'ledger.backup.v1::' + name; }
+
+function renderBackupStatus() {
+  let saved = new Map(), time;
+  try {
+    const marker = JSON.parse(localStorage.getItem(backupKey()));
+    if (marker?.time && Array.isArray(marker.records)) {
+      saved = new Map(marker.records);
+      time = new Date(marker.time);
+    }
+  } catch (e) { /* 没有可用的导出记录 */ }
+  let pending = 0;
+  for (const r of state.data.records) {
+    if (saved.get(r.id) !== recTime(r)) pending++;
+    saved.delete(r.id);
+  }
+  const last = time ? `上次备份导出 ${time.getFullYear()}/${pad(time.getMonth() + 1)}/${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}` : '本机暂无备份导出记录';
+  const status = last + '\n' + pending + ' 笔待备份' + (saved.size ? ' · 另有 ' + saved.size + ' 笔删除待备份' : '');
+  document.getElementById('backup-status').textContent = status;
+  document.getElementById('backup-detail').textContent = status +
+    '\n按本机发起的 JSON 导出统计新增和修改的账单。请确认文件已下载，云同步和表格导出不计入。';
+}
+
 function exportJSON() {
   downloadFile(`记账备份_${state.profileName}_${stamp()}.json`, JSON.stringify(state.data, null, 2), 'application/json');
-  toast('已导出备份文件');
+  try {
+    localStorage.setItem(backupKey(), JSON.stringify({
+      time: Date.now(), records: state.data.records.map(r => [r.id, recTime(r)]),
+    }));
+  } catch (e) { toast('已发起导出，未能保存备份时间'); return; }
+  renderBackupStatus();
+  toast('已发起导出，请确认文件已下载');
 }
 
 function exportCSV() {
@@ -1759,6 +1959,11 @@ function mergeProfileData(local, remote) {
   const lt = +(local.settings || {}).budgetUpdatedAt || 0;
   const rt = +(remote.settings || {}).budgetUpdatedAt || 0;
   const settings = rt > lt ? { ...(remote.settings || {}) } : { ...(local.settings || {}) };
+  // 预算和收藏分别合并，调整预算不会覆盖另一台设备上的收藏。
+  const quick = (+remote.settings?.quickUpdatedAt || 0) > (+local.settings?.quickUpdatedAt || 0)
+    ? remote.settings : local.settings;
+  settings.quickEntries = normalizeQuickEntries(quick?.quickEntries);
+  settings.quickUpdatedAt = +quick?.quickUpdatedAt || 0;
   return { version: 1, records, settings, deleted };
 }
 
@@ -2032,6 +2237,7 @@ function switchTab(tab) {
     renderCharts();
   }
   state.tab = tab;
+  if (tab === 'me') renderBackupStatus();
   document.querySelectorAll('.tab-btn')
     .forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.view')
@@ -2053,6 +2259,8 @@ function openSub(id) {
   if (el) {
     el.classList.add('active');
     openSubId = id;
+    window.scrollTo(0, 0);
+    if (id === 'view-background') renderWallpaperStrip();
   }
 }
 
@@ -2123,11 +2331,14 @@ function init() {
   loadData();
   state.viewMonth = currentPeriodKey();
   initRecurring();
-  applyRandomBackground();
+  initWallpaper();
   initMusic();
 
   document.querySelectorAll('.tab-btn')
-    .forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    .forEach(b => b.addEventListener('click', () => {
+      switchTab(b.dataset.tab);
+      window.scrollTo(0, 0);
+    }));
   document.getElementById('fab-add').addEventListener('click', () => openSheet(null));
   document.getElementById('sheet-close').addEventListener('click', closeSheet);
   document.getElementById('overlay').addEventListener('click', closeSheet);
@@ -2139,6 +2350,12 @@ function init() {
     if (item) renderCatGrid(item.dataset.key);
   });
   document.getElementById('btn-save').addEventListener('click', saveSheet);
+  document.getElementById('quick-toggle').addEventListener('click', toggleQuickEntry);
+  document.getElementById('quick-list').addEventListener('click', e => {
+    const chip = e.target.closest('[data-quick]');
+    if (chip) applyQuickEntry(+chip.dataset.quick);
+  });
+  for (const id of ['amount-input', 'note-input']) document.getElementById(id).addEventListener('input', updateQuickToggle);
   document.getElementById('btn-delete').addEventListener('click', onDeleteClick);
   document.getElementById('delete-undo-apply').addEventListener('click', undoRecordDeletion);
   document.getElementById('delete-undo-dismiss').addEventListener('click', clearDeleteUndo);
@@ -2418,7 +2635,10 @@ function init() {
   document.querySelectorAll('.sub-entry').forEach(el =>
     el.addEventListener('click', () => openSub(el.dataset.sub)));
   document.querySelectorAll('.back-btn').forEach(el =>
-    el.addEventListener('click', closeSub));
+    el.addEventListener('click', () => {
+      closeSub();
+      window.scrollTo(0, 0);
+    }));
 
   // 记一笔弹层：点立绘换一张；换图/加载后按统一高度排版
   document.querySelector('.sheet-chara').addEventListener('click', pickRandomCharaArt);

@@ -122,6 +122,7 @@
       <div class="card">
         <div class="card-title">数据管理</div>
         <div class="stat-line" id="me-stats"></div>
+        <div id="backup-detail" class="backup-status"></div>
         <div class="btn-row-3">
           <button id="btn-export-json" class="btn-outline">导出备份</button>
           <button id="btn-import" class="btn-outline">导入备份</button>
@@ -229,7 +230,7 @@
           <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-data.png');background-position:50% 50%" title="布兰特"></span>
           <div class="sub-entry-main">
             <div class="sub-entry-title">数据管理</div>
-            <div class="sub-entry-sub">备份导出 · 导入恢复 · Excel</div>
+            <div class="sub-entry-sub backup-status" id="backup-status"></div>
           </div>
           <span class="sub-entry-go">›</span>
         </div>
@@ -244,6 +245,13 @@
           <span class="sub-entry-go">›</span>
         </div>
       </div>
+      <button class="card sub-entry wallpaper-entry" data-sub="view-background" type="button">
+        <span class="sub-entry-row">
+          <span class="sub-entry-icon" style="--c:#a5c9ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-4 3 2 4-5 5 6"/></svg></span>
+          <span class="sub-entry-main"><span class="sub-entry-title">背景设置</span><span class="sub-entry-sub" id="wallpaper-summary"></span></span>
+          <span class="sub-entry-go">›</span>
+        </span>
+      </button>
       <div class="card sub-entry" data-sub="view-about" role="button" tabindex="0">
         <div class="sub-entry-row">
           <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-about.png');background-position:50% 50%" title="洛可可"></span>
@@ -260,6 +268,28 @@
           <div class="sub-entry-main"><div class="sub-entry-title">背景音乐</div><div class="sub-entry-sub">选择曲目 · 导入本地音频 · 播放控制</div></div>
           <span class="sub-entry-go">›</span>
         </div>
+      </div>
+    </section>
+
+    <section class="subview" id="view-background">
+      <div class="page-title-row"><button class="back-btn" aria-label="返回我的">‹</button><div class="page-title">背景设置</div></div>
+      <div class="wallpaper-window" aria-hidden="true"></div>
+      <div class="card wallpaper-panel">
+        <div class="wallpaper-line">
+          <strong id="wallpaper-current">正在加载壁纸</strong>
+          <button class="manage-btn" id="wallpaper-next" type="button">随机换一张</button>
+        </div>
+        <div class="seg" id="wallpaper-mode">
+          <button type="button" data-mode="random">随机轮换</button>
+          <button type="button" data-mode="fixed">固定当前</button>
+        </div>
+        <div id="wallpaper-strip" aria-label="选择并固定壁纸"></div>
+        <div class="set-desc">点选角色即可固定壁纸，随机轮换每 10 秒换一张。</div>
+        <label class="wallpaper-line" for="glass-transparency">卡片透明度<output id="glass-value" for="glass-transparency"></output></label>
+        <input type="range" id="glass-transparency" min="0" max="100">
+        <label class="wallpaper-line" for="bg-brightness">背景亮度<output id="brightness-value" for="bg-brightness"></output></label>
+        <input type="range" id="bg-brightness" min="20" max="120">
+        <div class="wallpaper-line"><span class="set-desc">自动保存在本机</span><button class="manage-btn" id="wallpaper-reset" type="button">恢复默认</button></div>
       </div>
     </section>
 
@@ -286,7 +316,10 @@
       <div class="card">
         <div class="card-title">关于</div>
         <div class="card-hint">
-          记账本 v5.5.0 · 鸣潮主题记账<br>
+          记账本 v5.6.0 · 鸣潮主题记账<br>
+          · 手机日历每行四天，底部导航栏点「＋」记账<br>
+          · 记一笔可收藏常用收支，点击收藏填入，确认后保存<br>
+          · 我的页面显示本机各账本的备份进度<br>
           · 月度明细支持列表 / 日历版式，设置中切换；日历按天汇总分类金额<br>
           · 月度明细进入默认显示本期，同步后自动校正账期归属<br>
           · 每日明细：进入即看当天账单，可翻任意日期<br>
@@ -298,7 +331,7 @@
           · 点击日预算查看计算明细、当日与本期超支情况<br>
           · 单条 / 批量删除后，8 秒内可撤销最近一次删除<br>
           · 账期起始日：可按发薪日记账期（设置里开关）<br>
-          · 39 位五星限定角色官方海报轮换，每 10 秒换一张<br>
+          · 39 张角色壁纸可固定或随机轮换，支持调节透明度和亮度<br>
           · 分类头像与角色立绘来自鸣潮 BWIKI / 官网（版权归库洛游戏所有）<br>
           · 背景音乐《繁星，新生，与你 Astrum Unicum》<br>
           · 支持多账本、批量删除、自动云同步（GitHub / Gitee，可选）<br>
@@ -314,15 +347,14 @@
     <span class="music-slash"></span>
   </button>
 
-  <button class="fab" id="fab-add" aria-label="记一笔">＋</button>
-
-  <nav class="tabbar">
+  <nav class="tabbar" aria-label="主导航">
     <button class="tab-btn active" data-tab="day">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9.5h18M8 14h3m4 0h1M8 17.5h3m4 0h1"/></svg><span>今日</span>
     </button>
     <button class="tab-btn" data-tab="list">
       <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>本月</span>
     </button>
+    <button class="fab" id="fab-add" type="button" aria-label="记一笔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
     <button class="tab-btn" data-tab="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><span>搜索</span>
     </button>
@@ -366,8 +398,10 @@
       <div class="sheet-form">
         <div class="sheet-head">
           <h3 id="sheet-title">记一笔</h3>
+          <button type="button" id="quick-toggle" aria-pressed="false">☆ 收藏</button>
           <button class="sheet-close" id="sheet-close" aria-label="关闭">×</button>
         </div>
+        <div id="quick-list" aria-label="常用收支" hidden></div>
         <div class="seg" id="sheet-type">
           <button type="button" data-type="expense" class="active">支出</button>
           <button type="button" data-type="income">收入</button>

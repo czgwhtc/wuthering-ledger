@@ -10,7 +10,7 @@
   --muted: #8a919e;
   --border: #eceef2;
   --radius: 16px;
-  --glass-bg: rgba(7, 11, 20, .24);
+  --glass-bg: rgba(7, 11, 20, .09);
   --glass-border: rgba(255, 255, 255, .16);
   --glass-blur: 3px;
 }
@@ -25,6 +25,7 @@ body {
 
 /* ---------- 背景图层与压暗层（双层交叉淡入） ---------- */
 #bg-layer, #bg-alt {
+  filter: brightness(var(--bg-brightness, 100%));
   position: fixed; inset: 0; z-index: -2;
   background-color: #1a1d29;
   background-size: cover; background-repeat: no-repeat;
@@ -47,7 +48,7 @@ body {
   background: transparent;
   position: relative;
 }
-main { padding: 18px 16px 130px; }
+main { padding: 18px 16px calc(88px + env(safe-area-inset-bottom)); }
 .page-title {
   display: inline-block;
   font-size: 20px; font-weight: 800; margin: 4px 0 14px; letter-spacing: .5px;
@@ -93,6 +94,23 @@ main { padding: 18px 16px 130px; }
 .sub-entry-title { font-size: 15px; font-weight: 700; }
 .sub-entry-sub { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub-entry-go { flex: none; font-size: 20px; color: var(--muted); }
+.backup-status { font-size: 12px; line-height: 1.65; color: var(--muted); white-space: pre-line; }
+.wallpaper-entry { display: block; width: 100%; font: inherit; text-align: left; }
+.wallpaper-entry .sub-entry-title, .wallpaper-entry .sub-entry-sub { display: block; }
+.wallpaper-window { height: clamp(68px, 23vh, 220px); }
+.wallpaper-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.wallpaper-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.wallpaper-panel input[type=range] { margin: 0; width: 100%; height: 30px; accent-color: #91afff; }
+.wallpaper-panel output { font-variant-numeric: tabular-nums; }
+#wallpaper-strip { position: relative; display: flex; gap: 8px; padding: 3px 0; overflow-x: auto; scroll-snap-type: x proximity; }
+#wallpaper-strip button {
+  flex: 0 0 72px; border: 2px solid transparent; border-radius: 12px; padding: 2px;
+  background: rgba(7,11,20,.36); color: inherit; font: inherit; font-size: 11px;
+  scroll-snap-align: center; cursor: pointer;
+}
+#wallpaper-strip button[aria-pressed=true] { border-color: #9ab4ff; }
+#wallpaper-strip img { display: block; width: 64px; height: 84px; border-radius: 8px; object-fit: cover; }
+#wallpaper-strip span { display: block; padding: 4px 0; }
 .music-library { display: grid; gap: 8px; margin: 14px 0; }
 .music-track { display: flex; align-items: center; gap: 10px; width: 100%; border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px 12px; background: rgba(7,11,20,.20); color: #f2f4fa; text-align: left; cursor: pointer; }
 .music-track.selected { outline: 2px solid var(--primary); outline-offset: -2px; background: rgba(7,11,20,.32); }
@@ -372,7 +390,7 @@ main { padding: 18px 16px 130px; }
 .tabbar {
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 520px;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center;
   background: rgba(7, 11, 20, .48);
   backdrop-filter: blur(4px) saturate(1.08);
   -webkit-backdrop-filter: blur(4px) saturate(1.08);
@@ -387,15 +405,15 @@ main { padding: 18px 16px 130px; }
 .tab-btn svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tab-btn.active { color: var(--primary); font-weight: 600; }
 .fab {
-  position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
-  width: 54px; height: 54px; border-radius: 50%; border: none;
+  width: 44px; height: 44px; border-radius: 50%; border: none;
   background: linear-gradient(135deg, #748ffc, #4c6ef5);
   color: #fff; font-size: 30px; line-height: 1;
   box-shadow: 0 8px 20px rgba(76, 110, 245, .45);
   cursor: pointer; z-index: 11;
-  display: grid; place-items: center; padding-bottom: 3px;
+  display: grid; place-items: center; place-self: center; padding: 0;
 }
-.fab:active { transform: translateX(-50%) scale(.92); }
+.fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.fab:active { transform: scale(.92); }
 
 /* ---------- 记一笔弹层 ---------- */
 .sheet-wrap { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
@@ -439,8 +457,8 @@ main { padding: 18px 16px 130px; }
   background: rgba(20, 24, 38, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   padding: 2px 10px; border-radius: 999px;
 }
-@media (max-width: 400px) {
-  .sheet-chara { width: 104px; }
+@media (max-width: 460px) {
+  .sheet-chara { width: clamp(64px, 100vw - 268px, 124px); }
   .sheet-chara img { max-height: 280px; }
 }
 
@@ -499,6 +517,17 @@ main { padding: 18px 16px 130px; }
 .card .calendar-week { color: rgba(235,240,250,.68); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .sheet-head h3 { margin: 0; font-size: 17px; }
+#quick-toggle, .quick-chip {
+  color: inherit; border: 1px solid var(--glass-border); background: rgba(255,255,255,.08);
+  border-radius: 20px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer;
+}
+#quick-toggle { margin: 0 6px 0 auto; min-height: 34px; }
+#quick-toggle[aria-pressed=true] { color: #ffe098; border-color: #ffe09888; }
+#quick-list:not([hidden]) { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; }
+.quick-chip { display: flex; flex: none; align-items: center; gap: 5px; min-height: 38px; padding-left: 6px; }
+.quick-chip img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.quick-chip span { max-width: 6em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.quick-chip:active { background: rgba(76,110,245,.4); }
 .sheet-close {
   border: none; background: var(--bg); color: var(--muted);
   width: 30px; height: 30px; border-radius: 50%; font-size: 18px; cursor: pointer;
@@ -533,7 +562,11 @@ main { padding: 18px 16px 130px; }
 .cat-name { font-size: 12px; color: var(--muted); }
 .cat-item.selected { border-color: var(--c); background: color-mix(in srgb, var(--c) 8%, #fff); }
 .cat-item.selected .cat-name { color: var(--text); font-weight: 700; }
-.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.form-grid { display: grid; grid-template-columns: minmax(146px, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+@media (max-width: 420px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .cat-grid { gap: 5px; }
+}
 .form-item label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
 .form-item input { width: 100%; height: 40px; border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; font-size: 14px; outline: none; font-family: inherit; }
 .form-item input:focus { border-color: var(--primary); }
@@ -559,7 +592,7 @@ main { padding: 18px 16px 130px; }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .delete-undo {
-  position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom));
+  position: fixed; left: 50%; bottom: calc(82px + env(safe-area-inset-bottom));
   transform: translateX(-50%); z-index: 65; display: flex; align-items: center; gap: 8px;
   width: calc(100% - 32px); max-width: 488px; padding: 8px 12px;
   background: #26324a; color: #fff; border-radius: 14px; box-shadow: 0 8px 28px #17243a33;
@@ -872,6 +905,7 @@ main { padding: 18px 16px 130px; }
 .calendar-day:focus-visible { outline: 3px solid var(--primary); }
 .calendar-blank { opacity: .35; background: transparent; }
 .calendar-date { font-size: 12px; font-weight: 700; }
+.calendar-weekday { display: none; }
 .is-today .calendar-date { color: #fff; background: var(--primary); border-radius: 5px; }
 .calendar-category { display: flex; flex-direction: column; gap: 1px; font-size: 10px; line-height: 1.35; overflow-wrap: anywhere; }
 .calendar-category-label { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
@@ -886,14 +920,20 @@ main { padding: 18px 16px 130px; }
 .calendar-empty { text-align: center; padding: 24px 0; color: var(--text); font-size: 13px; }
 @media (min-width: 440px) { .calendar-category, .calendar-category strong { font-size: 12px; } .calendar-day { min-height: 96px; } }
 @media (max-width: 520px) {
-  .calendar-week { display: none; }
+  .calendar-week, .calendar-blank { display: none; }
   .calendar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
   .calendar-day, .calendar-blank { min-height: 88px; }
   .calendar-day { padding: 8px 5px; gap: 7px; }
-  .calendar-date { font-size: 14px; }
+  .calendar-date { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 4px; font-size: 14px; }
+  .calendar-weekday { display: inline; font-size: 11px; font-weight: 500; white-space: nowrap; }
   .calendar-category, .calendar-category strong { font-size: 11px; }
   .calendar-category-avatar, .calendar-category-avatar-fallback { width: 18px; height: 18px; flex-basis: 18px; }
   .calendar-hint { padding: 4px 8px 14px; }
+}
+@media (max-width: 375px) {
+  .calendar-grid { gap: 5px; }
+  .calendar-day { padding: 6px 2px; }
+  .calendar-date { flex-direction: column; line-height: 1.35; }
 }
 
 /* ---------- 透明暗色玻璃最终覆盖 ---------- */
@@ -955,3 +995,93 @@ main { padding: 18px 16px 130px; }
   .tabbar { background: rgba(7, 11, 20, .62); }
   .ms-btn, .ms-now, .music-btn { background: rgba(7, 11, 20, .62); }
 }
+
+/* ---------- 除背景音乐按钮外的界面通透化 ---------- */
+.page-title, .back-btn, .ms-btn, .ms-now, .card, .tabbar,
+.search-box, .search-drop, .sheet, .chara-tag, .yb-overlay, .yb-btn {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.card, .tabbar, .sheet, .search-box, .search-drop {
+  --text: #f2f4fa;
+  --muted: #cbd2e0;
+  color: var(--text);
+  color-scheme: dark;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+}
+.card button, .tab-btn, .sheet button { text-shadow: inherit; }
+.tabbar { background: rgba(7, 11, 20, .62); }
+.tab-btn.active { color: #9ab4ff; }
+.page-title,
+.back-btn,
+.ms-btn,
+.ms-now,
+#day-jump,
+.card,
+.search-box,
+.music-track,
+.card .profile-btn,
+.card .manage-btn,
+.card .profile-form input,
+.card .sync-select,
+.card .rec-form input,
+.card .rec-form select,
+.card .btn-outline,
+.card .imp-cat,
+.card .budget-form input {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+}
+.music-track.selected { background: rgba(76, 110, 245, .16); }
+.card .profile-btn.danger,
+.card .manage-btn.danger { background: rgba(122, 20, 35, .14); }
+.card .btn-outline:active { background: rgba(7, 11, 20, .18); }
+.sub-entry-icon,
+.music-track-icon,
+.cat-icon { background: color-mix(in srgb, var(--c, #5a70e8) 14%, transparent); }
+
+/* 浮层下方还有账目文字，增加底色以免重叠。 */
+.sheet {
+  background: rgba(7, 11, 20, .74);
+  border: 1px solid var(--glass-border);
+}
+.sheet-close,
+.seg,
+.cat-item,
+.form-item input {
+  background: rgba(7, 11, 20, .11);
+  border-color: rgba(255, 255, 255, .16);
+  color: #f2f4fa;
+}
+.seg button.active { background: rgba(255, 255, 255, .16); color: #fff; box-shadow: none; }
+.cat-item.selected { background: rgba(76, 110, 245, .2); }
+.sheet .cat-name,
+.sheet .form-item label,
+.sheet .amount-row .cur { color: rgba(235, 240, 250, .68); }
+.sheet #amount-input { color: #f2f4fa; }
+.sheet .cat-item.selected .cat-name { color: #fff; }
+.btn-danger { background: rgba(122, 20, 35, .16); border-color: rgba(255, 255, 255, .16); color: #ff8b91; }
+.search-drop,
+.delete-undo,
+.toast,
+.record-menu,
+.app-update,
+.budget-dialog {
+  background: rgba(7, 11, 20, .82);
+  border-color: var(--glass-border);
+  color: #f2f4fa;
+}
+.record-menu button { color: #f2f4fa; }
+.record-menu button:hover,
+.record-menu button:focus-visible { background: rgba(76, 110, 245, .38); }
+.app-update button { background: rgba(255, 255, 255, .14); color: #f2f4fa; }
+.budget-equation { background: rgba(7, 11, 20, .16); }
+
+.budget-detail-date, .budget-detail-note { color: #cbd2e0; }
+.budget-equation strong, .budget-detail-link { color: #a7bdff; }
+#record-menu-delete { color: #ff9299; }
+.fab, .btn-mini, .btn-primary, #app-update-apply, .is-today .calendar-date {
+  background: rgba(61, 94, 227, .74);
+  color: #fff;
+}
+.fab { border: 1px solid rgba(255, 255, 255, .36); }

@@ -14,7 +14,7 @@ function setup({ splash = false, readyState = 'complete' } = {}) {
       elements.set(id, { id, value: '', innerHTML: '', textContent: '', options: [],
         classList: { add: x => classes.add(x), remove: x => classes.delete(x),
           contains: x => classes.has(x), toggle: (x, on) => on ? classes.add(x) : classes.delete(x) },
-        addEventListener() {}, focus() {}, showModal() { this.open = true; }, close() { this.open = false; }, remove() { this.removed = true; },
+        style: {}, setAttribute(k,v) { this[k] = String(v); }, addEventListener() {}, focus() {}, showModal() { this.open = true; }, close() { this.open = false; }, remove() { this.removed = true; },
       });
     }
     return elements.get(id);
@@ -25,7 +25,7 @@ function setup({ splash = false, readyState = 'complete' } = {}) {
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     setTimeout: (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; },
     clearTimeout: id => timers.delete(id), setInterval: () => 0,
-    window: { addEventListener() {}, innerWidth: 390 },
+    window: { addEventListener() {}, scrollTo() {}, innerWidth: 390 },
     confirm: () => true,
     FileReader: class { readAsText(file) { this.result = file.text; this.onload(); } },
   };
@@ -65,7 +65,7 @@ test('initializing, switching and importing use the active account billing perio
   c.storage.set('ledger.profiles.v1', JSON.stringify({ current: '默认', names: ['默认', '旅行'] }));
   c.storage.set('ledger.data.v1::默认', JSON.stringify(data));
   c.storage.set('ledger.data.v1::旅行', JSON.stringify(data));
-  c.run('applyRandomBackground = initMusic = renderAll = renderSyncCard = initAutoSync = () => {}; init();');
+  c.run('initWallpaper = initMusic = renderAll = renderSyncCard = initAutoSync = () => {}; init();');
   assert.equal(c.run('state.viewMonth'), '2026-10');
   c.run("state.viewMonth = '2030-01'; switchProfile('旅行');");
   assert.equal(c.run('state.viewMonth'), '2026-10');
@@ -98,7 +98,7 @@ test('leaving details clears selection and restores add button and daily rows', 
 
 test('month navigation clears selection, including entering an empty month', () => {
   const c = setup();
-  c.run('applyRandomBackground = initMusic = initAutoSync = () => {}; init();');
+  c.run('initWallpaper = initMusic = initAutoSync = () => {}; init();');
   c.sandbox.records = [record('nov', '2026-11-10')];
   c.run("state.data.records = records; state.viewMonth = '2026-11'; state.tab = 'list'; enterManageMode(); state.selectedIds.add('nov');");
   const button = { dataset: { act: 'next' } };
@@ -277,6 +277,9 @@ test('calendar includes leap day, custom periods across years and empty periods'
   assert.equal((html.match(/data-calendar-date=/g) || []).length, 31);
   assert.ok(html.includes('data-calendar-date="2026-12-15"'));
   assert.ok(html.includes('data-calendar-date="2027-01-14"'));
+  assert.ok(html.includes('12/15<small class="calendar-weekday">周二</small>'));
+  assert.ok(html.includes('1/1<small class="calendar-weekday">周五</small>'));
+  assert.equal((html.match(/class="calendar-weekday"/g) || []).length, 31);
   assert.ok(!html.includes('data-calendar-date="2027-01-15"'));
   assert.equal(c.run('calendarDate'), '2026-12-15');
 });
@@ -295,4 +298,91 @@ test('calendar preference persists and multi-select exposes all monthly records'
   assert.ok(c.element('record-list').innerHTML.includes('data-calendar-date='));
   c.run("setMonthlyLayout('list');");
   assert.equal(c.storage.get('ledger.monthly.layout'), 'list');
+});
+
+test('mobile calendar hides padding cells and the add action belongs to navigation', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
+  assert.match(html.match(/<nav class="tabbar"[\s\S]*?<\/nav>/)[0], /id="fab-add"/);
+  assert.equal(html.split('id="fab-add"').length, 2);
+  const mobile = css.split('@media (max-width: 520px) {')[1].split('\n}')[0];
+  assert.match(mobile, /\.calendar-blank \{ display: none/);
+  assert.match(mobile, /\.calendar-grid \{ grid-template-columns: repeat\(4,/);
+  assert.match(mobile, /\.calendar-weekday \{ display: inline/);
+});
+
+test('favorite fills a draft only, keeps the date, persists and can be removed', () => {
+  const c = setup();
+  c.run("pickRandomCharaArt = () => {}; openSheet(null); renderCatGrid('food')");
+  c.element('amount-input').value = '5.10';
+  c.element('note-input').value = '早餐<test>';
+  c.run("toggleQuickEntry(); loadData(); openSheet(null)");
+  assert.equal(c.element('quick-list').hidden, false);
+  assert.match(c.element('quick-list').innerHTML, /早餐&lt;test&gt;/);
+  c.element('date-input').value = '2026-10-28';
+  c.run("state.sheetType = 'income'; applyQuickEntry(0)");
+  assert.equal(c.element('date-input').value, '2026-10-28');
+  assert.equal(c.run('state.sheetType'), 'expense');
+  assert.equal(c.run('state.sheetCat'), 'food');
+  assert.equal(c.element('amount-input').value, '5.10');
+  assert.equal(c.element('note-input').value, '早餐<test>');
+  assert.equal(c.element('quick-toggle')['aria-pressed'], 'true');
+  assert.equal(c.run('state.data.records.length'), 0);
+  c.sandbox.edit = record('old', '2026-10-20');
+  c.run('openSheet(edit); applyQuickEntry(0)');
+  assert.equal(c.element('quick-list').hidden, true);
+  assert.equal(c.element('note-input').value, '');
+  c.run('openSheet(null); applyQuickEntry(0); toggleQuickEntry(); loadData()');
+  assert.equal(c.run('state.data.settings.quickEntries.length'), 0);
+});
+
+test('favorites are validated and sync independently from budget edits', () => {
+  const c = setup();
+  c.run(`
+    const remote = defaultData();
+    remote.settings.quickEntries = [null, {type:'bad'}, {type:'expense',category:'bogus',amountCents:5},
+      {type:'expense',category:'food',amountCents:510,note:'早餐'}];
+    remote.settings.quickUpdatedAt = 2;
+    state.data.settings.monthlyBudget = 1000;
+    state.data.settings.budgetUpdatedAt = 3;
+    const merged = mergeProfileData(state.data, remote);
+  `);
+  assert.equal(c.run('merged.settings.quickEntries.length'), 1);
+  assert.equal(c.run('merged.settings.monthlyBudget'), 1000);
+  assert.equal(c.run('merged.settings.quickEntries[0].amountCents'), 510);
+  assert.equal(c.run('state.data.settings.quickUpdatedAt = 4; mergeProfileData(state.data, remote).settings.quickEntries.length'), 0);
+});
+
+test('backup marker is per ledger, counts changed and deleted entries, and ignores CSV', () => {
+  const c = setup();
+  c.sandbox.records = ['a', 'b', 'c'].map(id => record(id, '2026-11-10'));
+  const status = () => c.element('backup-status').textContent;
+  c.run('downloadFile = () => {}; state.data.records = records; exportCSV(); renderBackupStatus()');
+  assert.match(status(), /3 笔待备份/);
+  c.run('exportJSON()');
+  assert.match(status(), /上次备份导出 .*\n0 笔待备份/);
+  c.sandbox.older = record('d', '2024-01-01');
+  c.run('records[1].updatedAt = 2; records.pop(); records.push(older); renderBackupStatus()');
+  assert.match(status(), /2 笔待备份 · 另有 1 笔删除待备份/);
+  c.run("state.profileName = '其他'; renderBackupStatus()");
+  assert.match(status(), /暂无备份导出记录\n3 笔待备份/);
+  c.run("state.profileName = '默认'; exportJSON()");
+  assert.match(status(), /0 笔待备份$/);
+});
+
+test('wallpaper pinning ignores late images and persists brightness and transparency', () => {
+  const c = setup(), images = [], styles = {};
+  c.sandbox.Image = class { constructor() { images.push(this); } };
+  c.sandbox.clearInterval = () => {};
+  c.sandbox.document.documentElement = { style: { setProperty(k, v) { styles[k] = v; } } };
+  c.run('initWallpaper(); wallpaper.brightness = 65; wallpaper.transparency = 80; showBackground(BACKGROUNDS[1], true)');
+  images[1].onload();
+  images[0].onload();
+  assert.ok(c.run('bgCurrentFile === BACKGROUNDS[1].file && wallpaper.fixed === bgCurrentFile && bgTimer === null'));
+  c.run('wallpaper = { ...wallpaperDefaults }; initWallpaper()');
+  assert.equal(images[2].src, c.run('BACKGROUNDS[1].file'));
+  assert.equal(styles['--bg-brightness'], '65%');
+  assert.equal(styles['--glass-bg'], 'rgba(7,11,20,0.2)');
+  c.run("wallpaper.fixed = ''; scheduleWallpaper()");
+  assert.notEqual(c.run('bgTimer'), null);
 });

@@ -196,7 +196,36 @@ function renderWallpaperStrip() {
   if (selected) strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.offsetWidth) / 2;
 }
 
+function initWallpaperViewer() {
+  const viewer = document.getElementById('wallpaper-viewer');
+  const show = () => {
+    viewer.showModal();
+    document.body.classList.add('viewing-wallpaper');
+  };
+  document.getElementById('wallpaper-preview').addEventListener('click', show);
+  viewer.addEventListener('close', () => document.body.classList.remove('viewing-wallpaper'));
+  let lastTap = null;
+  document.addEventListener('click', e => {
+    const prev = lastTap;
+    lastTap = null;
+    if (viewer.open && e.target !== viewer) return;
+    if (!viewer.open && (state.manageMode || e.target.closest(
+      'button, a, input, label, select, textarea, summary, [role="button"], .sheet-wrap, .yb-wrap, dialog, #record-menu'
+    ))) return;
+    if (!viewer.open && (document.getElementById('sheet-wrap').classList.contains('open') ||
+        document.getElementById('yb-wrap').classList.contains('open'))) return;
+    // 使用 click 兼容触屏，滑动不会产生点击，连续点按钮也不会切换壁纸模式。
+    if (prev && e.timeStamp - prev.time < 350 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 30) {
+      if (viewer.open) viewer.close();
+      else show();
+    } else {
+      lastTap = { time: e.timeStamp, x: e.clientX, y: e.clientY };
+    }
+  });
+}
+
 function initWallpaper() {
+  initWallpaperViewer();
   try {
     const saved = JSON.parse(localStorage.getItem(WALLPAPER_KEY));
     if (BACKGROUNDS.some(bg => bg.file === saved?.fixed)) wallpaper.fixed = saved.fixed;
@@ -443,7 +472,7 @@ function deleteProfile(name) {
 /* ==================== 存储层（按账本分键） ==================== */
 function defaultData() {
   return {
-    version: 1, records: [], deleted: {},
+    version: 1, records: [], deleted: {}, trash: [],
     settings: { monthlyBudget: 0, recurring: [], recurringOn: true, quickEntries: [] },
   };
 }
@@ -454,21 +483,40 @@ function isValidRecord(r) {
     typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date);
 }
 
+function normalizeRecord(r) {
+  return {
+    id: String(r.id || uid()),
+    type: r.type,
+    amountCents: Math.round(+r.amountCents),
+    category: String(r.category),
+    date: r.date,
+    note: String(r.note || '').slice(0, 100),
+    createdAt: +r.createdAt || Date.now(),
+    updatedAt: +r.updatedAt || +r.createdAt || Date.now(),
+    recurringId: r.recurringId ? String(r.recurringId) : undefined,
+    extId: r.extId ? String(r.extId).slice(0, 64) : undefined,  // 微信/支付宝交易单号，用于导入去重
+  };
+}
+
+const TRASH_TTL = 30 * 86400000;
+
+function validTrash(data, now = Date.now()) {
+  const used = new Set(data.records.map(r => r.id));
+  return (data.trash || []).filter(r => {
+    if (used.has(r.id) || data.deleted[r.id] !== r.deletedAt ||
+        !(r.deletedAt > now - TRASH_TTL)) return false;
+    used.add(r.id);
+    return true;
+  });
+}
+
+// 不把本机回收站内的账单内容写入导出文件或同步数据。
+function portableData({ trash, ...data }) { return data; }
+
 function normalizeData(obj) {
   const data = defaultData();
   if (obj && Array.isArray(obj.records)) {
-    data.records = obj.records.filter(isValidRecord).map(r => ({
-      id: String(r.id || uid()),
-      type: r.type,
-      amountCents: Math.round(+r.amountCents),
-      category: String(r.category),
-      date: r.date,
-      note: String(r.note || '').slice(0, 100),
-      createdAt: +r.createdAt || Date.now(),
-      updatedAt: +r.updatedAt || +r.createdAt || Date.now(),
-      recurringId: r.recurringId ? String(r.recurringId) : undefined,
-      extId: r.extId ? String(r.extId).slice(0, 64) : undefined,  // 微信/支付宝交易单号，用于导入去重
-    }));
+    data.records = obj.records.filter(isValidRecord).map(normalizeRecord);
   }
   if (obj && obj.settings && isFinite(+obj.settings.monthlyBudget)) {
     data.settings.monthlyBudget = Math.max(0, Math.round(+obj.settings.monthlyBudget));
@@ -497,6 +545,10 @@ function normalizeData(obj) {
       if (+t) data.deleted[id] = +t;
     }
   }
+  if (Array.isArray(obj?.trash)) {
+    data.trash = obj.trash.filter(isValidRecord).map(r => ({ ...normalizeRecord(r), deletedAt: +r.deletedAt }));
+    data.trash = validTrash(data);
+  }
   return data;
 }
 
@@ -504,20 +556,27 @@ function loadData() {
   clearDeleteUndo();
   try {
     const raw = localStorage.getItem(dataKey());
-    state.data = raw ? normalizeData(JSON.parse(raw)) : defaultData();
+    const stored = raw && JSON.parse(raw);
+    state.data = stored ? normalizeData(stored) : defaultData();
+    if (stored?.trash?.length > state.data.trash.length) persistLocal();
   } catch (e) {
     state.storageOk = false;
     state.data = defaultData();
   }
 }
 
-function saveData() {
+function persistLocal(data = state.data) {
   try {
-    localStorage.setItem(dataKey(), JSON.stringify(state.data));
-    scheduleAutoSync();
+    localStorage.setItem(dataKey(), JSON.stringify(data));
+    return true;
   } catch (e) {
     state.storageOk = false;
+    return false;
   }
+}
+
+function saveData() {
+  if (persistLocal()) scheduleAutoSync();
 }
 
 /* ==================== 查询 ==================== */
@@ -897,6 +956,7 @@ function visibleRecords() {
 function renderRecordViews() { renderDay(); renderList(); renderSearchResults(); }
 
 function enterManageMode(id) {
+  closeCalendarDay();
   state.manageMode = true;
   state.selectedIds.clear();
   if (typeof id === 'string' && visibleRecords().some(r => r.id === id)) state.selectedIds.add(id);
@@ -994,7 +1054,7 @@ function calendarHTML(records) {
     const groups = [...(days.get(date) || new Map()).values()];
     const label = date.slice(5, 7) !== start.slice(5, 7) || date === start ? `${+date.slice(5, 7)}/${+date.slice(8, 10)}` : `${+date.slice(8, 10)}`;
     const weekdayLabel = '周' + WEEK[(count + 1) % 7];
-    cells += `<button type="button" class="calendar-day${date === todayStr() ? ' is-today' : ''}" data-calendar-date="${date}" aria-pressed="${date === calendarDate}" aria-label="${date} ${weekdayLabel}${date === todayStr() ? ' 今天' : ''}">
+    cells += `<button type="button" class="calendar-day${date === todayStr() ? ' is-today' : ''}" data-calendar-date="${date}" aria-haspopup="dialog" aria-pressed="${date === calendarDate}" aria-label="${date} ${weekdayLabel}${date === todayStr() ? ' 今天' : ''}">
       <span class="calendar-date">${label}<small class="calendar-weekday">${weekdayLabel}</small></span>${groups.length ? groups.map(g => {
         const c = catOf(g.type, g.category);
         return `<span class="calendar-category ${g.type === 'income' ? 'calendar-income' : 'calendar-expense'}"><span class="calendar-category-label">${c.avatar ? `<img class="calendar-category-avatar" src="${c.avatar}" alt="" title="${c.chara}" loading="lazy" onerror="this.outerHTML='${c.icon}'">` : `<span class="calendar-category-avatar-fallback" aria-hidden="true">${c.icon}</span>`}<span>${esc(c.name)}</span></span><strong>${g.type === 'income' ? '+' : '-'}${fmtYuan(g.cents, false)}</strong></span>`;
@@ -1002,10 +1062,64 @@ function calendarHTML(records) {
     count++;
   }
   cells += '<span class="calendar-blank" aria-hidden="true"></span>'.repeat((7 - count % 7) % 7);
-  const selected = records.filter(r => r.date === calendarDate);
-  return `<div class="calendar-hint">按分类汇总 · 金额单位：元<br>点击日期查看逐笔账单</div>
-    <div class="ledger-calendar"><div class="calendar-week">${['一','二','三','四','五','六','日'].map(d => `<span>${d}</span>`).join('')}</div><div class="calendar-grid">${cells}</div></div>
-    <div class="calendar-detail"><div class="day-head"><span>${dayLabel(calendarDate)}</span><span>${selected.length} 笔</span></div>${selected.length ? selected.map(rowHTML).join('') : '<div class="calendar-empty">这一天没有账单</div>'}</div>`;
+
+  return `<div class="calendar-hint">按分类汇总 · 金额单位：元<br>点击日期查看明细或补账</div>
+    <div class="ledger-calendar"><div class="calendar-week">${['一','二','三','四','五','六','日'].map(d => `<span>${d}</span>`).join('')}</div><div class="calendar-grid">${cells}</div></div>`;
+}
+
+function closeCalendarDay() {
+  const dialog = document.getElementById('calendar-dialog');
+  if (dialog.open) dialog.close();
+}
+
+function openCalendarDay(date) {
+  calendarDate = date;
+  document.querySelectorAll('[data-calendar-date]').forEach(button =>
+    button.setAttribute('aria-pressed', String(button.dataset.calendarDate === date)));
+  const dialog = document.getElementById('calendar-dialog');
+  const rows = recordsOfMonth(state.viewMonth).filter(r => r.date === date);
+  const { income, expense } = sumsOf(rows);
+  document.getElementById('calendar-title').textContent = dayLabel(date);
+  document.getElementById('calendar-totals').innerHTML =
+    `<span>${rows.length} 笔</span><span>支出 <b class="c-expense">${fmtYuan(expense)}</b></span><span>收入 <b class="c-income">${fmtYuan(income)}</b></span>`;
+  const list = document.getElementById('calendar-rows');
+  list.innerHTML = rows.map(rowHTML).join('') || '<div class="calendar-empty">这一天还没有账单</div>';
+  list.scrollTop = 0;
+  document.getElementById('calendar-add').textContent = `＋ 记在 ${+date.slice(5, 7)} 月 ${+date.slice(8)} 日`;
+  // 原生弹窗打开后，长按菜单也必须位于弹窗内才能交互。
+  if (!dialog.open) {
+    dialog.append(document.getElementById('record-menu'));
+    dialog.showModal();
+  }
+}
+
+// 在两期内截取同样多的自然日，避免把短月和长月多出的日期作比较。
+function periodComparison(pk) {
+  const [start, end] = periodRange(pk);
+  const [prev, prevEnd] = periodRange(monthAdd(pk, -1));
+  const today = todayStr();
+  if (start > today) return '';
+  const cutoff = today < end ? today : end;
+  let a = start, b = prev;
+  while (a < cutoff && b < prevEnd) {
+    a = dayAdd(a, 1);
+    b = dayAdd(b, 1);
+  }
+  let total = 0, prior = 0, hasPrior = false;
+  for (const r of state.data.records) {
+    if (r.type !== 'expense') continue;
+    if (r.date >= start && r.date <= a) total += r.amountCents;
+    if (r.date >= prev && r.date <= b) { prior += r.amountCents; hasPrior = true; }
+  }
+  const label = periodStartDay() === 1 ? '上月同期' : '上期同期';
+  const diff = total - prior;
+  const amount = diff === 0 ? '持平' : (diff > 0 ? '多花 ' : '少花 ') + fmtYuan(Math.abs(diff));
+  const short = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  return `<details class="period-comparison">
+    <summary>${hasPrior ? `比${label} <b class="${diff > 0 ? 'c-expense' : diff < 0 ? 'c-income' : ''}">${amount}</b>` : label + '暂无支出记录'}</summary>
+    <div>${short(start)} – ${short(a)}<strong>${fmtYuan(total)}</strong></div>
+    <div>${short(prev)} – ${short(b)}<strong>${hasPrior ? fmtYuan(prior) : '无记录'}</strong></div>
+  </details>`;
 }
 
 function renderList() {
@@ -1033,12 +1147,13 @@ function renderList() {
       <div class="sum-item"><span class="sum-label">支出</span><span class="sum-val c-expense">${fmtYuan(expense)}</span></div>
       <div class="sum-item"><span class="sum-label">收入</span><span class="sum-val c-income">${fmtYuan(income)}</span></div>
       <div class="sum-item"><span class="sum-label">结余</span><span class="sum-val ${income - expense >= 0 ? '' : 'c-expense'}">${fmtYuan(income - expense)}</span></div>
-    </div>${budgetHTML}`;
+    </div>${budgetHTML}${periodComparison(state.viewMonth)}`;
 
   const listBox = document.getElementById('record-list');
   document.getElementById('list-card').classList.toggle('calendar-card', monthlyLayout === 'calendar' && !state.manageMode);
   if (monthlyLayout === 'calendar' && !state.manageMode) {
     listBox.innerHTML = manageBarHTML(records) + calendarHTML(records);
+    if (document.getElementById('calendar-dialog').open) openCalendarDay(calendarDate);
     return;
   }
   if (records.length === 0) {
@@ -1192,6 +1307,7 @@ function barsSVG(rows) {
 
 function renderMe() {
   if (state.tab === 'me') renderBackupStatus();
+  if (openSubId === 'view-data') renderTrash();
   const input = document.getElementById('budget-input');
   if (document.activeElement !== input) {
     const b = state.data.settings.monthlyBudget;
@@ -1652,9 +1768,11 @@ function openSheet(record) {
   state.sheetType = record ? record.type : 'expense';
   document.getElementById('sheet-title').textContent = record ? '编辑账单' : '记一笔';
   document.getElementById('amount-input').value = record ? String(record.amountCents / 100) : '';
-  // 今日页打开时，默认日期跟随当前查看的日期
-  document.getElementById('date-input').value = record ? record.date
-    : (state.tab === 'day' ? state.viewDate : todayStr());
+  closeCalendarDay();
+  const fromCalendar = state.tab === 'list' && monthlyLayout === 'calendar' &&
+    calendarDate && periodOfDate(calendarDate) === state.viewMonth;
+  const selectedDate = fromCalendar ? calendarDate : state.tab === 'day' ? state.viewDate : todayStr();
+  document.getElementById('date-input').value = record ? record.date : selectedDate;
   document.getElementById('note-input').value = record ? record.note : '';
   document.getElementById('btn-delete').classList.toggle('hidden', !record);
   resetDeleteBtn();
@@ -1730,6 +1848,7 @@ function saveSheet() {
   saveData();
   state.viewMonth = periodOfDate(date);
   state.viewDate = date;
+  if (state.sheetFromTab === 'list' && monthlyLayout === 'calendar') calendarDate = date;
   switchTab(state.sheetFromTab || 'day');
   closeSheet();
   renderAll();
@@ -1797,7 +1916,7 @@ function renderBackupStatus() {
 }
 
 function exportJSON() {
-  downloadFile(`记账备份_${state.profileName}_${stamp()}.json`, JSON.stringify(state.data, null, 2), 'application/json');
+  downloadFile(`记账备份_${state.profileName}_${stamp()}.json`, JSON.stringify(portableData(state.data), null, 2), 'application/json');
   try {
     localStorage.setItem(backupKey(), JSON.stringify({
       time: Date.now(), records: state.data.records.map(r => [r.id, recTime(r)]),
@@ -1829,8 +1948,8 @@ function importJSON(e) {
     try {
       const obj = JSON.parse(reader.result);
       if (!obj || !Array.isArray(obj.records)) throw new Error('bad format');
-      const normalized = normalizeData(obj);
-      if (!confirm(`备份中有 ${normalized.records.length} 笔账单，导入后将覆盖当前全部数据，确定继续吗？`)) return;
+      const normalized = normalizeData(portableData(obj));
+      if (!confirm(`备份中有 ${normalized.records.length} 笔账单，导入后将覆盖当前全部数据并清空本机当前账本的回收站，确定继续吗？`)) return;
       exitManageMode();
       clearDeleteUndo();
       state.data = normalized;
@@ -1931,7 +2050,7 @@ function buildSyncPayload() {
     const raw = name === state.profileName
       ? state.data
       : JSON.parse(localStorage.getItem(dataKey(name)) || 'null');
-    if (raw) payload.profiles[name] = raw;
+    if (raw) payload.profiles[name] = portableData(raw);
   }
   return payload;
 }
@@ -1942,10 +2061,12 @@ const TOMBSTONE_TTL = 90 * 24 * 3600 * 1000;
 
 function mergeProfileData(local, remote) {
   if (!remote) return local;
-  if (!local) return remote;
+  if (!local) return normalizeData(portableData(remote));
   const deleted = {};
-  for (const [id, t] of Object.entries({ ...(local.deleted || {}), ...(remote.deleted || {}) })) {
-    if (+t && Date.now() - +t < TOMBSTONE_TTL) deleted[id] = +t;
+  for (const source of [local.deleted, remote.deleted]) {
+    for (const [id, t] of Object.entries(source || {})) {
+      if (+t > (deleted[id] || 0) && Date.now() - +t < TOMBSTONE_TTL) deleted[id] = +t;
+    }
   }
   const map = new Map();
   for (const r of [...(local.records || []), ...(remote.records || [])]) {
@@ -1964,7 +2085,8 @@ function mergeProfileData(local, remote) {
     ? remote.settings : local.settings;
   settings.quickEntries = normalizeQuickEntries(quick?.quickEntries);
   settings.quickUpdatedAt = +quick?.quickUpdatedAt || 0;
-  return { version: 1, records, settings, deleted };
+  const trash = validTrash({ records, deleted, trash: local.trash });
+  return { version: 1, records, settings, deleted, trash };
 }
 
 let syncBusy = false, syncQueued = false, syncDebounceTimer = null, syncLastError = '';
@@ -2231,6 +2353,7 @@ function switchTab(tab) {
   const enteringList = tab === 'list' && state.tab !== 'list';
   if (tab !== state.tab) exitManageMode();
   if (enteringList) {
+    calendarDate = null;
     state.viewMonth = currentPeriodKey();
     renderMonthSwitchers();
     renderList();
@@ -2261,6 +2384,7 @@ function openSub(id) {
     openSubId = id;
     window.scrollTo(0, 0);
     if (id === 'view-background') renderWallpaperStrip();
+    if (id === 'view-data') renderTrash();
   }
 }
 
@@ -2283,32 +2407,91 @@ function clearDeleteUndo() {
 function deleteRecordsWithUndo(ids) {
   const records = state.data.records.filter(r => ids.has(r.id));
   if (!records.length) return;
+  closeCalendarDay();
   clearDeleteUndo();
-  state.data.deleted = state.data.deleted || {};
   const deletedAt = records.reduce((latest, r) => Math.max(latest, recTime(r) + 1), Date.now());
-  for (const r of records) state.data.deleted[r.id] = deletedAt;
-  state.data.records = state.data.records.filter(r => !ids.has(r.id));
-  deleteUndo = { key: dataKey(), records, deletedAt, expiresAt: Date.now() + 8000 };
-  saveData();
-  document.getElementById('delete-undo-message').textContent = `已删除 ${records.length} 笔账单`;
+  const deleted = { ...state.data.deleted };
+  for (const r of records) deleted[r.id] = deletedAt;
+  const trash = records.map(r => ({ ...r, deletedAt })).concat(validTrash(state.data));
+  const remaining = state.data.records.filter(r => !ids.has(r.id));
+  if (!commitTrashChange({ ...state.data, records: remaining, deleted, trash })) return;
+  deleteUndo = { key: dataKey(), ids: new Set(records.map(r => r.id)), deletedAt, expiresAt: Date.now() + 8000 };
+  renderDeleteUndoCount();
   document.getElementById('delete-undo').hidden = false;
   deleteUndoTimer = setTimeout(clearDeleteUndo, 8000);
+}
+
+function renderDeleteUndoCount() {
+  if (!deleteUndo.ids.size) return clearDeleteUndo();
+  document.getElementById('delete-undo-message').textContent = `已删除 ${deleteUndo.ids.size} 笔账单`;
 }
 
 function undoRecordDeletion() {
   const pending = deleteUndo;
   clearDeleteUndo();
   if (!pending || pending.key !== dataKey() || Date.now() >= pending.expiresAt) return;
-  const existing = new Set(state.data.records.map(r => r.id));
-  const restored = pending.records.filter(r => !existing.has(r.id) &&
-    state.data.deleted[r.id] === pending.deletedAt);
-  for (const r of restored) state.data.records.push({ ...r,
-    updatedAt: Math.max(Date.now(), pending.deletedAt + 1, recTime(r) + 1) });
-  if (!restored.length) { toast('账单状态已变化，无需撤销'); return; }
-  saveData();
+  restoreTrash(pending.ids, pending.deletedAt);
+}
+
+// 同一笔账的删除标记和回收站内容一次写入，存储失败时保留原账单。
+function commitTrashChange(next) {
+  if (!persistLocal(next)) {
+    toast('存储空间不足或不可用，账单未更改');
+    return false;
+  }
+  state.data = next;
+  scheduleAutoSync();
+  return true;
+}
+
+function restoreTrash(ids, expectedTime) {
+  const trash = validTrash(state.data);
+  const candidates = trash.filter(r => ids.has(r.id) && r.deletedAt === expectedTime);
+  if (!candidates.length) {
+    renderTrash();
+    toast('账单已过期或状态已变化');
+    return;
+  }
+  const imported = new Set(state.data.records.map(r => r.extId).filter(Boolean));
+  const restored = [];
+  for (const { deletedAt, ...record } of candidates) {
+    if (record.extId && imported.has(record.extId)) continue;
+    if (record.extId) imported.add(record.extId);
+    restored.push({ ...record, updatedAt: Math.max(Date.now(), deletedAt + 1, recTime(record) + 1) });
+  }
+  if (!restored.length) { toast('已重新导入这笔交易，无需恢复'); return; }
+  const done = new Set(restored.map(r => r.id));
+  if (!commitTrashChange({ ...state.data, records: state.data.records.concat(restored),
+      trash: trash.filter(r => !done.has(r.id)) })) return;
+  if (deleteUndo && deleteUndo.key === dataKey() && deleteUndo.deletedAt === expectedTime) {
+    for (const id of done) deleteUndo.ids.delete(id);
+    renderDeleteUndoCount();
+  }
   exitManageMode();
   renderAll();
   toast(`已恢复 ${restored.length} 笔账单`);
+}
+
+function renderTrash() {
+  const trash = validTrash(state.data);
+  if (trash.length !== state.data.trash.length) {
+    state.data.trash = trash;
+    persistLocal();
+  }
+  document.getElementById('trash-count').textContent = trash.length ? `· ${trash.length} 笔` : '';
+  document.getElementById('trash-list').innerHTML = trash.map(r => {
+    const c = catOf(r.type, r.category);
+    const days = Math.ceil((r.deletedAt + TRASH_TTL - Date.now()) / 86400000);
+    const income = r.type === 'income';
+    return `<div class="trash-row">
+      <div class="rec-main">
+        <div class="rec-title">${esc(r.note || c.name)}</div>
+        <div class="rec-sub">${r.date} · ${c.name} · 剩 ${days} 天</div>
+      </div>
+      <b class="${income ? 'c-income' : 'c-expense'}">${income ? '+' : '-'}${fmtYuan(r.amountCents)}</b>
+      <button type="button" class="manage-btn" data-restore="${esc(r.id)}" data-deleted="${r.deletedAt}" aria-label="恢复 ${r.date} ${esc(r.note || c.name)}">恢复</button>
+    </div>`;
+  }).join('') || '<div class="calendar-empty">回收站为空</div>';
 }
 
 let toastTimer = null;
@@ -2432,6 +2615,13 @@ function init() {
     toast(cents ? '预算已保存' : '已关闭预算提醒');
   });
 
+  document.getElementById('trash-list').addEventListener('click', e => {
+    const button = e.target.closest('[data-restore]');
+    if (button) restoreTrash(new Set([button.dataset.restore]), +button.dataset.deleted);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && openSubId === 'view-data') renderTrash();
+  });
   document.getElementById('btn-export-json').addEventListener('click', exportJSON);
   document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
   document.getElementById('btn-import').addEventListener('click', () =>
@@ -2491,10 +2681,29 @@ function init() {
   document.getElementById('record-list').addEventListener('click', e => {
     const day = e.target.closest('[data-calendar-date]');
     if (!day) return;
-    calendarDate = day.dataset.calendarDate;
-    renderList();
-    const button = document.querySelector(`[data-calendar-date="${calendarDate}"]`);
-    if (button) button.focus({ preventScroll: true });
+    openCalendarDay(day.dataset.calendarDate);
+  });
+  const calendarDialog = document.getElementById('calendar-dialog');
+  calendarDialog.addEventListener('close', () => {
+    if (calendarDialog.open) return;
+    const menu = document.getElementById('record-menu');
+    menu.hidden = true;
+    document.querySelector('.app').append(menu);
+  });
+  calendarDialog.addEventListener('click', e => {
+    if (e.target === calendarDialog) closeCalendarDay();
+  });
+  document.getElementById('calendar-close').addEventListener('click', closeCalendarDay);
+  document.getElementById('calendar-add').addEventListener('click', () => openSheet(null));
+  const calendarRows = document.getElementById('calendar-rows');
+  calendarRows.addEventListener('click', e => {
+    const row = e.target.closest('.record-row');
+    if (!row) return;
+    const rec = state.data.records.find(r => r.id === row.dataset.id);
+    if (rec) openSheet(rec);
+  });
+  calendarRows.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); }
   });
 
   // 设置页：开关与周期账单

@@ -131,6 +131,11 @@
         <div class="card-hint">数据只保存在当前浏览器中。换浏览器、换电脑或清除浏览数据都会丢失账单，请定期「导出备份」保存 JSON 文件，需要时再「导入备份」恢复。</div>
         <div id="storage-warn" class="card-hint warn hidden">⚠ 当前环境无法持久保存数据（可能是隐私/无痕模式），请务必及时导出备份。</div>
       </div>
+      <div class="card" id="trash-card">
+        <div class="card-title">回收站 <span id="trash-count"></span></div>
+        <div class="card-hint">本机删除的账单保留 30 天，恢复后按原日期计入收支。回收站不参与云同步和备份，导入备份将清空回收站。</div>
+        <div id="trash-list"></div>
+      </div>
     </section>
 
     <!-- 设置（从「我的」进入的子页） -->
@@ -283,6 +288,8 @@
           <button type="button" data-mode="random">随机轮换</button>
           <button type="button" data-mode="fixed">固定当前</button>
         </div>
+        <button type="button" id="wallpaper-preview" class="btn-outline">欣赏壁纸</button>
+        <div class="set-desc">双击页面空白处隐藏界面，再双击返回。电脑也可按 Esc 退出。</div>
         <div id="wallpaper-strip" aria-label="选择并固定壁纸"></div>
         <div class="set-desc">点选角色即可固定壁纸，随机轮换每 10 秒换一张。</div>
         <label class="wallpaper-line" for="glass-transparency">卡片透明度<output id="glass-value" for="glass-transparency"></output></label>
@@ -316,7 +323,11 @@
       <div class="card">
         <div class="card-title">关于</div>
         <div class="card-hint">
-          记账本 v5.6.0 · 鸣潮主题记账<br>
+          记账本 v5.7.0 · 鸣潮主题记账<br>
+          · 日历点开当天明细，按选中日期补账<br>
+          · 本月支出与上期同期对比，支持自定义账期<br>
+          · 双击空白处欣赏壁纸，再双击返回<br>
+          · 在「数据管理」恢复本机 30 天内删除的账单<br>
           · 手机日历每行四天，底部导航栏点「＋」记账<br>
           · 记一笔可收藏常用收支，点击收藏填入，确认后保存<br>
           · 我的页面显示本机各账本的备份进度<br>
@@ -440,6 +451,17 @@
     </div>
   </div>
 
+  <dialog id="calendar-dialog" aria-labelledby="calendar-title">
+    <div class="calendar-sheet">
+      <div class="sheet-head">
+        <h3 id="calendar-title"></h3>
+        <button type="button" id="calendar-close" class="sheet-close" aria-label="关闭当天明细" autofocus>×</button>
+      </div>
+      <div id="calendar-totals"></div>
+      <div id="calendar-rows"></div>
+      <button type="button" id="calendar-add" class="btn-primary"></button>
+    </div>
+  </dialog>
   <dialog id="budget-detail" class="budget-dialog" aria-labelledby="budget-detail-title">
     <div class="budget-dialog-card">
       <div class="sheet-head"><h3 id="budget-detail-title">日预算明细</h3><button type="button" id="budget-detail-close" class="sheet-close" aria-label="关闭预算明细" autofocus>×</button></div>
@@ -464,6 +486,7 @@
   <input type="file" id="import-file" accept=".json,application/json" hidden>
   <input type="file" id="bill-file" accept=".csv,text/csv" hidden>
 </div>
+<dialog id="wallpaper-viewer" aria-label="壁纸欣赏，双击或按 Esc 返回"></dialog>
 <script src="app.js"></script>
 <script src="record-actions.js"></script>
 <script src="updates.js" async></script>

@@ -49,7 +49,7 @@
     <section class="view" id="view-charts">
       <div class="page-title">图表</div>
       <div class="month-switcher" id="ms-charts"></div>
-      <div class="card yb-banner hidden" id="yb-banner" role="button" tabindex="0"></div>
+      <button class="yb-banner hidden" id="yb-banner" type="button"></button>
       <div class="card" id="donut-card"></div>
       <div class="card" id="bars-card"></div>
     </section>
@@ -323,7 +323,7 @@
       <div class="card">
         <div class="card-title">关于</div>
         <div class="card-hint">
-          记账本 v5.7.0 · 鸣潮主题记账<br>
+          记账本 v5.8.0 · 鸣潮主题记账<br>
           · 日历点开当天明细，按选中日期补账<br>
           · 本月支出与上期同期对比，支持自定义账期<br>
           · 双击空白处欣赏壁纸，再双击返回<br>
@@ -335,7 +335,7 @@
           · 月度明细进入默认显示本期，同步后自动校正账期归属<br>
           · 每日明细：进入即看当天账单，可翻任意日期<br>
           · 账单导入：微信 / 支付宝 CSV 一键批量入账（设置页）<br>
-          · 年度账单：全年收支回顾，翻页查看（图表页顶部）<br>
+          · 年度账单：记账热力图、逐月收支、分类排行和可隐藏金额的年度小结（图表页顶部）<br>
           · 搜索：备注 / 分类 / 角色 / 金额 / 日期一搜即达<br>
           · 周期账单：房租/订阅每月自动记入（设置里开关）<br>
           · 日预算 = 本期截至前一天的剩余预算 ÷ 本期总天数（不扣当天支出）<br>
@@ -439,17 +439,22 @@
   </div>
 
   <!-- 年度账单全屏回顾 -->
-  <div class="yb-wrap" id="yb-wrap">
-    <div class="yb-overlay" id="yb-overlay"></div>
-    <div class="yb-stage" id="yb-stage"></div>
-    <button class="yb-close" id="yb-close" aria-label="关闭年度账单">×</button>
-    <div class="yb-yearsel" id="yb-yearsel"></div>
-    <div class="yb-nav">
-      <button class="yb-arrow" id="yb-prev" aria-label="上一页">‹</button>
-      <div class="yb-dots" id="yb-dots"></div>
-      <button class="yb-arrow" id="yb-next" aria-label="下一页">›</button>
-    </div>
-  </div>
+  <dialog class="yb-wrap" id="yb-wrap" aria-label="年度账单">
+    <div class="yb-art" id="yb-art" aria-hidden="true"></div>
+    <header class="yb-head">
+      <span>✦　年度账单</span>
+      <select id="yb-yearsel" aria-label="选择年份"></select>
+      <button id="yb-close" aria-label="关闭年度账单" autofocus>×</button>
+    </header>
+    <div id="yb-status" role="status"></div>
+    <div class="yb-stage" id="yb-stage" tabindex="0" aria-label="年度账单内容"></div>
+    <footer class="yb-nav">
+      <button id="yb-prev">上一页</button>
+      <span id="yb-step"></span>
+      <div id="yb-dots"></div>
+      <button id="yb-next">下一页</button>
+    </footer>
+  </dialog>
 
   <dialog id="calendar-dialog" aria-labelledby="calendar-title">
     <div class="calendar-sheet">

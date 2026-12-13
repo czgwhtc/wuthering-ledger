@@ -1529,168 +1529,295 @@ function doBillImport() {
 }
 
 /* ==================== 年度账单 ==================== */
-const yb = { year: null, page: 0, stats: null, pages: 7 };
+const yb = { page: 0, stats: null, month: 0, masked: false };
+const ybChapters = ['序章', '记账足迹', '月度收支', '年度结余', '分类排行', '单笔之最', '年度小结'];
 
 function yearsWithData() {
-  const ys = new Set(state.data.records.map(r => r.date.slice(0, 4)));
-  return [...ys].sort().reverse();
+  const today = todayStr();
+  return [...new Set(state.data.records.filter(r => r.date <= today).map(r => r.date.slice(0, 4)))].sort().reverse();
 }
 
 function yearStats(year) {
-  const recs = state.data.records.filter(r => r.date.startsWith(year));
-  const s = {
-    year, count: recs.length, expense: 0, income: 0,
-    days: new Set(recs.map(r => r.date)).size,
-    byCat: {}, catCount: {}, maxExpense: null, monthExp: Array(12).fill(0),
-  };
-  for (const r of recs) {
-    if (r.type === 'income') { s.income += r.amountCents; continue; }
-    s.expense += r.amountCents;
-    s.byCat[r.category] = (s.byCat[r.category] || 0) + r.amountCents;
-    s.catCount[r.category] = (s.catCount[r.category] || 0) + 1;
-    s.monthExp[+r.date.slice(5, 7) - 1] += r.amountCents;
-    if (!s.maxExpense || r.amountCents > s.maxExpense.amountCents) s.maxExpense = r;
+  // 按自然年统计，日期差用 UTC 计算，避免夏令时影响天数。
+  const start = year + '-01-01', today = todayStr();
+  const end = today < year + '-12-31' ? today : year + '-12-31';
+  const elapsed = Math.max(0, (Date.parse(end) - Date.parse(start)) / 86400000 + 1);
+  const months = Array.from({ length: 12 }, () => ({ expense: 0, income: 0, count: 0 }));
+  const daily = new Map(), groups = { income: new Map(), expense: new Map() };
+  const largest = { expense: null, income: null };
+  const s = { year, end, elapsed, months, daily, expense: 0, income: 0, count: 0, bestStreak: 0 };
+  for (const r of state.data.records) {
+    if (r.date < start || r.date > end) continue;
+    const { type, date, category, amountCents } = r;
+    const m = months[+date.slice(5, 7) - 1];
+    if (!m) continue;
+    m.count++;
+    m[type] += amountCents;
+    s.count++;
+    s[type] += amountCents;
+    daily.set(date, (daily.get(date) || 0) + 1);
+    const group = groups[type].get(category) || {
+      ...catOf(type, category), cents: 0, n: 0, monthly: Array(12).fill(0), largest: r,
+    };
+    group.monthly[+date.slice(5, 7) - 1] += amountCents;
+    if (amountCents > group.largest.amountCents) group.largest = r;
+    group.cents += amountCents;
+    group.n++;
+    groups[type].set(category, group);
+    if (!largest[type] || amountCents > largest[type].amountCents) largest[type] = r;
   }
-  s.topCats = Object.entries(s.byCat)
-    .map(([key, cents]) => ({ ...catOf('expense', key), cents, n: s.catCount[key] }))
-    .sort((a, b) => b.cents - a.cents).slice(0, 3);
-  let mi = 0;
-  s.monthExp.forEach((v, i) => { if (v > s.monthExp[mi]) mi = i; });
-  s.maxMonth = s.monthExp[mi] > 0 ? { m: mi + 1, cents: s.monthExp[mi] } : null;
-  const ds = [...new Set(recs.map(r => r.date))].sort();
-  let streak = 0, best = 0;
-  for (let i = 0; i < ds.length; i++) {
-    streak = i && dayAdd(ds[i - 1], 1) === ds[i] ? streak + 1 : 1;
-    best = Math.max(best, streak);
-  }
-  s.bestStreak = best;
+  const dates = [...daily.keys()].sort();
+  s.days = dates.length;
+  s.first = dates[0];
+  s.last = dates[dates.length - 1];
+  let streak = 0;
+  dates.forEach((date, i) => {
+    streak = i && dayAdd(dates[i - 1], 1) === date ? streak + 1 : 1;
+    if (streak > s.bestStreak) {
+      s.bestStreak = streak;
+      s.streakStart = dates[i - streak + 1];
+      s.streakEnd = date;
+    }
+  });
+  s.average = elapsed ? Math.round(s.expense / elapsed) : 0;
+  s.balance = s.income - s.expense;
+  s.type = largest.expense ? 'expense' : 'income';
+  s.largest = largest[s.type];
+  s.categories = [...groups[s.type].values()].sort((a, b) => b.cents - a.cents);
+  s.frequent = [...s.categories].sort((a, b) => b.n - a.n)[0];
+  s.peak = months.reduce((best, m, i) => m[s.type] > months[best][s.type] ? i : best, 0);
+  s.sources = [...groups.income.values()].sort((a, b) => b.cents - a.cents);
   return s;
 }
 
 function renderYbBanner() {
   const el = document.getElementById('yb-banner');
-  if (!el) return;
-  const ys = yearsWithData();
-  if (!ys.length) { el.classList.add('hidden'); return; }
-  el.classList.remove('hidden');
-  el.innerHTML = `
-    <div class="yb-banner-inner">
-      <div>
-        <div class="yb-banner-title">🏆 ${ys[0]} 年度账单</div>
-        <div class="yb-banner-sub">全年收支回顾 · 一页页翻给你看</div>
-      </div>
-      <span class="yb-banner-go">查看 ›</span>
-    </div>`;
+  const year = yearsWithData()[0];
+  el.classList.toggle('hidden', !year);
+  if (!year) return;
+  el.innerHTML = `<span class="yb-kicker">✦　${year}　/　年度账单</span>
+    <strong>这一年的收支与足迹</strong><span class="yb-enter">翻开回顾　⟶</span>`;
 }
 
-function openYearBill(year) {
-  yb.year = year || yearsWithData()[0];
-  if (!yb.year) { toast('还没有账单，先记几笔再来吧'); return; }
-  yb.stats = yearStats(yb.year);
+function openYearBill(year = yearsWithData()[0]) {
+  const s = year && yearStats(year);
+  if (!s?.count) return toast('还没有账单，先记几笔再来吧');
+  yb.stats = s;
   yb.page = 0;
+  yb.month = s.peak;
+  const select = document.getElementById('yb-yearsel');
+  select.innerHTML = yearsWithData().map(y => `<option value="${y}">${y} 年</option>`).join('');
+  select.value = year;
+  const dialog = document.getElementById('yb-wrap');
+  dialog.classList.add('open');
   renderYearBill();
-  renderYbYearSel();
-  document.getElementById('yb-wrap').classList.add('open');
+  if (!dialog.open) dialog.showModal();
 }
 
-function closeYearBill() {
-  document.getElementById('yb-wrap').classList.remove('open');
+function ybDate(date) {
+  return +date.slice(5, 7) + '月' + +date.slice(8) + '日';
 }
 
-function renderYbYearSel() {
-  const box = document.getElementById('yb-yearsel');
-  const ys = yearsWithData();
-  box.innerHTML = ys.length > 1
-    ? ys.map(y => `<button class="yb-ychip ${y === yb.year ? 'on' : ''}" data-ybyear="${y}">${y}</button>`).join('')
-    : '';
+function ybHeatmap(s) {
+  const rows = s.months.map((_, i) => {
+    const prefix = s.year + '-' + pad(i + 1) + '-';
+    const length = new Date(+s.year, i + 1, 0).getDate();
+    const cells = Array.from({ length }, (_, d) => {
+      const date = prefix + pad(d + 1);
+      const count = s.daily.get(date) || 0;
+      return `<i class="lv${Math.min(4, count)}" title="${date} · ${count} 笔"></i>`;
+    });
+    return `<div><span>${pad(i + 1)}</span>${cells.join('')}</div>`;
+  });
+  return `<div class="yb-heat" role="img" aria-label="各月每日记账笔数，全年共记账 ${s.days} 天">${rows.join('')}</div>
+    <div class="yb-scale">每行一个月，每格一天<span>0 笔<i></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i><i class="lv4"></i>4 笔以上</span></div>`;
+}
+
+function ybMetric(label, value) {
+  return `<div${String(value).length > 11 ? ' class="yb-wide"' : ''}><small>${label}</small><strong>${value}</strong></div>`;
+}
+
+function ybMonthDetail(s) {
+  const m = s.months[yb.month];
+  return `<div class="yb-line">${yb.month + 1} 月 · ${m.count} 笔<span>结余　${fmtYuan(m.income - m.expense)}</span></div>
+    <div class="yb-pair">${ybMetric('支出', fmtYuan(m.expense))}${ybMetric('收入', fmtYuan(m.income))}</div>`;
+}
+
+function ybMonths(s) {
+  const max = Math.max(1, ...s.months.flatMap(m => [m.expense, m.income]));
+  const bars = s.months.map((m, i) => {
+    const bar = key => `<i class="${key}" style="height:${m[key] ? Math.max(2, m[key] / max * 100) : 0}%"></i>`;
+    return `<button data-ybmonth="${i}" aria-label="${i + 1}月" aria-pressed="${i === yb.month}" ${i >= +s.end.slice(5, 7) ? 'disabled' : ''}>
+      <span>${bar('expense')}${bar('income')}</span>${i + 1}</button>`;
+  });
+  return `<div class="yb-line">点选月份查看明细<span class="yb-legend"><i class="expense"></i>支出<i class="income"></i>收入</span></div>
+    <div class="yb-bars">${bars.join('')}</div><div class="yb-panel" id="yb-detail" aria-live="polite">${ybMonthDetail(s)}</div>`;
+}
+
+function ybRank(items, total) {
+  return items.map(c => {
+    const share = total ? (c.cents / total * 100).toFixed(1) : '0.0';
+    const peak = Math.max(...c.monthly);
+    return `<details class="yb-category"><summary class="yb-rank"><span class="yb-avatar" aria-hidden="true">${catAvatarHTML(c)}</span>
+      <div><div class="yb-line"><b>${c.name} <small>${c.n} 笔</small></b><strong>${fmtYuan(c.cents)}</strong></div>
+      <div class="yb-track"><i style="width:${share}%;background:${c.color}"></i></div></div><small>${share}%</small></summary>
+      <div class="yb-breakdown">
+        <div class="yb-line">平均每笔<strong>${fmtYuan(Math.round(c.cents / c.n))}</strong></div>
+        <div class="yb-line">最高月份 · ${c.monthly.indexOf(peak) + 1} 月<strong>${fmtYuan(peak)}</strong></div>
+        <div class="yb-line">最大单笔 · ${ybDate(c.largest.date)}<strong>${fmtYuan(c.largest.amountCents)}</strong></div>
+      </div></details>`;
+  }).join('');
 }
 
 function ybPageHTML(i) {
   const s = yb.stats;
-  const art = CHARA_ARTS[(i * 3 + 1) % CHARA_ARTS.length];
-  const bal = s.income - s.expense;
-  const pct = c => s.expense ? Math.round(c / s.expense * 100) + '%' : '0%';
-  const artHTML = `<img class="yb-art ${i % 2 ? 'left' : ''}" src="${art.file}" alt="">`;
+  const kind = s.type === 'expense' ? '支出' : '收入';
+  const pair = (a, b) => `<div class="yb-pair">${a}${b}</div>`;
+  const money = cents => {
+    const value = fmtYuan(cents);
+    return `<div class="yb-number" style="--digits:${value.length}">${value}</div>`;
+  };
+  const range = s.first === s.last ? ybDate(s.first) : ybDate(s.first) + ' 至 ' + ybDate(s.last);
+  const stamp = `<div class="yb-kicker">${s.year}　/　${ybChapters[i]}</div>`;
   switch (i) {
-    case 0: return `
-      ${artHTML}
-      <div class="yb-kicker">· 年 度 账 单 ·</div>
-      <div class="yb-year">${s.year}</div>
-      <div class="yb-line">这一年，你在「${esc(state.profileName)}」账本里留下了痕迹</div>
-      <div class="yb-line dim">轻触屏幕或按 › 翻页</div>`;
-    case 1: return `
-      ${artHTML}
-      <div class="yb-kicker">记账足迹</div>
-      <div class="yb-big">${s.count}<span class="yb-unit">笔</span></div>
-      <div class="yb-line">覆盖了 <b>${s.days}</b> 个日子，最长连续记账 <b>${s.bestStreak}</b> 天</div>
-      ${s.bestStreak >= 7 ? '<div class="yb-quote">坚持，是最酷的事</div>' : ''}`;
-    case 2: return `
-      ${artHTML}
-      <div class="yb-kicker">全年支出</div>
-      <div class="yb-big c-expense">${fmtYuan(s.expense)}</div>
-      ${s.maxMonth ? `<div class="yb-line">最「豪」的是 <b>${s.maxMonth.m} 月</b>，花了 <b>${fmtYuan(s.maxMonth.cents)}</b></div>` : ''}
-      <div class="yb-line dim">平均每天约 ${fmtYuan(Math.round(s.expense / 365))}</div>`;
-    case 3: return `
-      ${artHTML}
-      <div class="yb-kicker">全年收入</div>
-      <div class="yb-big c-income">${fmtYuan(s.income)}</div>
-      <div class="yb-line">收支相抵，结余 <b class="${bal >= 0 ? 'c-income' : 'c-expense'}">${fmtYuan(bal)}</b></div>
-      <div class="yb-quote">${bal >= 0 ? '守岸人为你守住了钱包 🌊' : '新的一年，一起把钱包填满'}</div>`;
+    case 0:
+      return `<div class="yb-kicker">✦　${esc(state.profileName)} · 年度账单</div>
+        <div class="yb-year">${s.year}</div><h2>时光回响</h2>
+        <div class="yb-rule"></div><p>${range}<br>${s.days} 天，${s.count} 笔记录</p>
+        <button class="yb-action" data-ybstart>翻开我的年度账单　⟶</button>`;
+    case 1:
+      return stamp + `<h2>记下了 <em>${s.days}</em> 天</h2>
+        <p>从 ${ybDate(s.first)} 的第一笔开始，共记了 ${s.count} 笔。</p>
+        ${ybHeatmap(s)}
+        ${pair(ybMetric('最长连续记账', s.bestStreak + ' 天'), ybMetric('单日最多记录', Math.max(...s.daily.values()) + ' 笔'))}
+        <small>${s.bestStreak > 1 ? '连续记账时间　' + ybDate(s.streakStart) + ' 至 ' + ybDate(s.streakEnd) : '最近一次记账　' + ybDate(s.last)}</small>`;
+    case 2:
+      return stamp + `<h2>累计${kind}</h2>${money(s[s.type])}
+        <p>${s.peak + 1} 月${kind}最多，合计 ${fmtYuan(s.months[s.peak][s.type])}。<br>截至 ${ybDate(s.end)}，日均${kind} ${fmtYuan(Math.round(s[s.type] / s.elapsed))}。</p>${ybMonths(s)}`;
+    case 3: {
+      const positive = s.months.filter(m => m.income > m.expense).length;
+      return stamp + `<h2>${s.balance < 0 ? '支出比收入多' : '收支结余'}</h2>${money(Math.abs(s.balance))}
+        ${pair(ybMetric('累计收入', fmtYuan(s.income)), ybMetric('累计支出', fmtYuan(s.expense)))}
+        ${s.sources.length ? `<p>${positive ? '有 ' + positive + ' 个月收入高于支出。' : '还没有收入高于支出的月份。'}</p>
+          <div class="yb-line">收入来源 · 点按展开<span>占总收入</span></div>${ybRank(s.sources, s.income)}`
+          : '<p>这一年只记录了支出。<br>录入收入后，这里会显示每一项收入的占比。</p>'}`;
+    }
     case 4: {
-      if (!s.maxExpense) return `
-        ${artHTML}
-        <div class="yb-kicker">最大的一笔</div>
-        <div class="yb-line">这一年没有支出记录</div>`;
-      const r = s.maxExpense, c = catOf('expense', r.category);
-      return `
-      ${artHTML}
-      <div class="yb-kicker">最大的一笔支出</div>
-      <div class="yb-big">${fmtYuan(r.amountCents)}</div>
-      <div class="yb-line">${r.date} · ${c.name}${r.note ? ' · ' + esc(r.note) : ''}</div>
-      <div class="yb-line dim">占全年支出 ${pct(r.amountCents)}</div>`;
+      const top = s.categories[0];
+      return stamp + `<h2>${kind}最多的是<em>${top.name}</em></h2>
+        <p>${s.frequent.name}记录最频繁，共 ${s.frequent.n} 笔，平均每笔 ${fmtYuan(Math.round(s.frequent.cents / s.frequent.n))}。</p>
+        <div class="yb-line">${s.categories.length} 项${kind}分类 · 点按展开<span>占总${kind}</span></div>${ybRank(s.categories, s[s.type])}`;
     }
     case 5: {
-      if (!s.topCats.length) return `
-        ${artHTML}
-        <div class="yb-kicker">支出排行榜</div>
-        <div class="yb-line">这一年没有支出记录</div>`;
-      return `
-      ${artHTML}
-      <div class="yb-kicker">支出排行榜 TOP3</div>
-      <div class="yb-rank">${s.topCats.map((c, idx) => `
-        <div class="yb-rank-row">
-          <span class="yb-rank-no">${idx + 1}</span>
-          <img src="${c.avatar}" alt="${c.name}" onerror="this.style.display='none'">
-          <div class="yb-rank-main">
-            <div class="yb-rank-name">${c.name} · ${c.n} 笔</div>
-            <div class="yb-rank-bar"><div class="yb-rank-fill" style="width:${s.expense ? Math.round(c.cents / s.expense * 100) : 0}%;background:${c.color}"></div></div>
-          </div>
-          <span class="yb-rank-val">${fmtYuan(c.cents)}<span class="yb-rank-pct">${pct(c.cents)}</span></span>
-        </div>`).join('')}</div>`;
+      const r = s.largest, cat = catOf(r.type, r.category);
+      const month = +r.date.slice(5, 7);
+      const total = s.months[month - 1][s.type];
+      const share = s[s.type] ? (r.amountCents / s[s.type] * 100).toFixed(1) : 0;
+      return stamp + `<h2>最大一笔${kind}</h2>${money(r.amountCents)}
+        <div class="yb-panel yb-ticket">
+          <div class="yb-line"><b><span class="yb-avatar" aria-hidden="true">${catAvatarHTML(cat)}</span>${cat.name}</b>
+          <time>${r.date.replaceAll('-', ' . ')}</time></div>
+          ${r.note ? `<p>${esc(r.note)}</p>` : ''}
+          ${pair(ybMetric('占全年' + kind, share + '%'), ybMetric('当天共记录', s.daily.get(r.date) + ' 笔'))}
+        </div><p>${month} 月共${kind} ${fmtYuan(total)}，这笔占了 ${total ? (r.amountCents / total * 100).toFixed(1) : 0}%。</p>`;
     }
-    default: return `
-      ${artHTML}
-      <div class="yb-kicker">${s.year}，辛苦啦</div>
-      <div class="yb-line" style="font-size:19px;font-weight:700">${+s.year + 1} 年，继续一起记账吧</div>
-      <div class="yb-quote">每一笔认真记下的账，都是在认真生活</div>
-      <div>
-        <button class="yb-btn" data-ybreplay>再看一遍</button>
-        <button class="yb-btn" data-ybclose>完成</button>
-      </div>`;
+    case 6: {
+      const amount = cents => yb.masked ? '••••' : fmtYuan(cents);
+      return stamp + `<h2>我的年度小结</h2>
+        <p>${s.year}年1月1日 至 ${ybDate(s.end)}</p>
+        <div class="yb-panel yb-summary">
+          ${pair(ybMetric('记账天数', s.days + ' 天'), ybMetric('账单总数', s.count + ' 笔'))}
+          ${pair(ybMetric('累计收入', amount(s.income)), ybMetric('累计支出', amount(s.expense)))}
+          ${pair(ybMetric('收支结余', amount(s.balance)), ybMetric('日均支出', amount(s.average)))}
+          <div class="yb-line">最长连续记账　${s.bestStreak} 天<span>${kind}最多　${s.categories[0].name}</span></div>
+        </div>
+        <div class="yb-tools"><button data-ybmask>${yb.masked ? '显示金额' : '隐藏金额'}</button><button data-ybreplay>重新回顾</button></div>`;
+    }
   }
 }
 
 function renderYearBill() {
-  document.getElementById('yb-stage').innerHTML = `<div class="yb-page">${ybPageHTML(yb.page)}</div>`;
-  document.getElementById('yb-dots').innerHTML =
-    Array.from({ length: yb.pages }, (_, i) => `<span class="yb-dot ${i === yb.page ? 'on' : ''}"></span>`).join('');
-  document.getElementById('yb-prev').disabled = yb.page === 0;
-  document.getElementById('yb-next').disabled = yb.page === yb.pages - 1;
+  const { page, stats } = yb;
+  const stage = document.getElementById('yb-stage');
+  const art = BACKGROUNDS.find(bg => bg.file === wallpaper.fixed) || BACKGROUNDS[[7, 15, 19, 25, 28, 2, 7][page]];
+  document.getElementById('yb-art').style.backgroundImage = `url("${art.file}")`;
+  const keepFocus = stage.contains(document.activeElement);
+  stage.innerHTML = `<article class="yb-page yb-page-${page}">${ybPageHTML(page)}</article>`;
+  stage.scrollTop = 0;
+  if (keepFocus) stage.focus({ preventScroll: true });
+  document.getElementById('yb-step').textContent = `${pad(page + 1)} / ${pad(ybChapters.length)}`;
+  document.getElementById('yb-status').textContent = `${stats.year} 年，第 ${page + 1} 页，${ybChapters[page]}`;
+  document.getElementById('yb-dots').innerHTML = ybChapters.map((name, i) =>
+    `<button data-ybpage="${i}" aria-label="${name}" aria-current="${page === i ? 'step' : 'false'}"></button>`).join('');
+  document.getElementById('yb-prev').disabled = !page;
+  document.getElementById('yb-next').textContent = page === ybChapters.length - 1 ? '完成' : '下一页';
 }
 
 function ybGo(delta) {
-  const next = Math.min(yb.pages - 1, Math.max(0, yb.page + delta));
-  if (next !== yb.page) { yb.page = next; renderYearBill(); }
+  const next = yb.page + delta;
+  if (next < 0 || next >= ybChapters.length || next === yb.page) return;
+  yb.page = next;
+  renderYearBill();
+}
+
+function initYearBill() {
+  const dialog = document.getElementById('yb-wrap');
+  const stage = document.getElementById('yb-stage');
+  document.getElementById('yb-banner').addEventListener('click', () => openYearBill());
+  document.getElementById('yb-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    dialog.classList.remove('open');
+    yb.stats = null;
+    stage.innerHTML = '';
+  });
+  document.getElementById('yb-yearsel').addEventListener('change', e => openYearBill(e.target.value));
+  document.getElementById('yb-prev').addEventListener('click', () => ybGo(-1));
+  document.getElementById('yb-next').addEventListener('click', () => {
+    if (yb.page === ybChapters.length - 1) dialog.close();
+    else ybGo(1);
+  });
+  document.getElementById('yb-dots').addEventListener('click', e => {
+    const b = e.target.closest('[data-ybpage]');
+    if (!b) return;
+    ybGo(+b.dataset.ybpage - yb.page);
+    document.querySelector('#yb-dots [aria-current="step"]').focus();
+  });
+  stage.addEventListener('click', e => {
+    if (e.target.closest('details')) return;
+    const b = e.target.closest('button');
+    if (b?.hasAttribute('data-ybmonth')) {
+      yb.month = +b.dataset.ybmonth;
+      stage.querySelectorAll('[data-ybmonth]').forEach(el => el.setAttribute('aria-pressed', el === b));
+      document.getElementById('yb-detail').innerHTML = ybMonthDetail(yb.stats);
+    } else if (b?.hasAttribute('data-ybmask')) {
+      yb.masked = !yb.masked;
+      const top = stage.scrollTop;
+      stage.querySelector('.yb-page').innerHTML = ybPageHTML(yb.page);
+      stage.scrollTop = top;
+      stage.querySelector('[data-ybmask]').focus({ preventScroll: true });
+    } else if (b?.hasAttribute('data-ybreplay')) ybGo(-yb.page);
+    else if (!b || b.hasAttribute('data-ybstart')) ybGo(1);
+  });
+  let start = null;
+  stage.addEventListener('touchstart', e => {
+    start = e.touches.length === 1 && !e.target.closest('button') ? e.touches[0] : null;
+  }, { passive: true });
+  stage.addEventListener('touchcancel', () => { start = null; });
+  stage.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.clientX;
+    const dy = e.changedTouches[0].clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (e.cancelable) e.preventDefault();
+      ybGo(dx < 0 ? 1 : -1);
+    }
+  }, { passive: false });
+  dialog.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT') return;
+    if (e.key === 'ArrowRight') ybGo(1);
+    if (e.key === 'ArrowLeft') ybGo(-1);
+  });
 }
 
 /* ==================== 记一笔弹层 ==================== */
@@ -2804,41 +2931,7 @@ function init() {
     if (it) it.cat = sel.value;
   });
 
-  // 年度账单
-  document.getElementById('yb-banner').addEventListener('click', () => openYearBill());
-  document.getElementById('yb-close').addEventListener('click', closeYearBill);
-  document.getElementById('yb-overlay').addEventListener('click', () => ybGo(1));
-  document.getElementById('yb-prev').addEventListener('click', () => ybGo(-1));
-  document.getElementById('yb-next').addEventListener('click', () => ybGo(1));
-  document.getElementById('yb-yearsel').addEventListener('click', e => {
-    const b = e.target.closest('[data-ybyear]');
-    if (!b) return;
-    yb.year = b.dataset.ybyear;
-    yb.stats = yearStats(yb.year);
-    yb.page = 0;
-    renderYearBill();
-    renderYbYearSel();
-  });
-  const ybStage = document.getElementById('yb-stage');
-  ybStage.addEventListener('click', e => {
-    if (e.target.closest('[data-ybreplay]')) { yb.page = 0; renderYearBill(); }
-    else if (e.target.closest('[data-ybclose]')) closeYearBill();
-    else if (!e.target.closest('.yb-btn')) ybGo(1);   // 点内容区空白处翻下一页
-  });
-  let ybTouchX = null;
-  document.getElementById('yb-wrap').addEventListener('touchstart', e => { ybTouchX = e.touches[0].clientX; }, { passive: true });
-  document.getElementById('yb-wrap').addEventListener('touchend', e => {
-    if (ybTouchX == null) return;
-    const dx = e.changedTouches[0].clientX - ybTouchX;
-    if (Math.abs(dx) > 40) ybGo(dx < 0 ? 1 : -1);
-    ybTouchX = null;
-  }, { passive: true });
-  document.addEventListener('keydown', e => {
-    if (!document.getElementById('yb-wrap').classList.contains('open')) return;
-    if (e.key === 'ArrowRight') ybGo(1);
-    else if (e.key === 'ArrowLeft') ybGo(-1);
-    else if (e.key === 'Escape') closeYearBill();
-  });
+  initYearBill();
 
   // 子页入口与返回（账本/云同步/预算/数据管理/设置）
   document.querySelectorAll('.sub-entry').forEach(el =>

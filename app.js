@@ -818,7 +818,7 @@ function renderDay() {
   const box = document.getElementById('day-record-list');
   box.innerHTML = (records.length || state.manageMode ? manageBarHTML(records, false) : '') + (records.length
     ? records.map(rowHTML).join('')
-    : `<div class="empty">${emptyIcon}<div>${isToday ? '今天还没有账单' : '这一天没有账单'}</div><div class="empty-hint">点击下方 ＋ 记一笔吧</div></div>`);
+    : `<div class="empty">${emptyIcon}<div>${isToday ? '今天还没有账单' : '这一天没有账单'}</div><div class="empty-hint">点「＋」悬浮球记一笔吧</div></div>`);
 }
 
 function renderAll() {
@@ -1177,7 +1177,7 @@ function renderList() {
       <div class="empty">
         ${emptyIcon}
         <div>本月还没有账单</div>
-        <div class="empty-hint">点击下方 ＋ 记一笔吧</div>
+        <div class="empty-hint">点「＋」悬浮球记一笔吧</div>
       </div>`;
     return;
   }
@@ -2683,6 +2683,75 @@ function shake(id) {
   setTimeout(() => el.classList.remove('shake'), 400);
 }
 
+function initAddButton() {
+  const button = document.getElementById('fab-add');
+  const key = 'ledger.fab.position';
+  const clamp = value => Math.max(0, Math.min(1, value));
+  let dock = { x: 1, y: 1 };
+  let drag = null;
+  let moved = false;
+
+  // 相对位置随视口变化，横竖屏切换时仍留在可操作区域内。
+  function place({ x, y }) {
+    button.style.left = (x * 100) + '%';
+    button.style.top = (y * 100) + '%';
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if ((saved?.x === 0 || saved?.x === 1) && Number.isFinite(saved.y)) {
+      dock = { x: saved.x, y: clamp(saved.y) };
+      place(dock);
+    }
+  } catch { /* 本机无法读取偏好时使用右下角 */ }
+
+  button.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || drag) return;
+    moved = false;
+    const rect = button.getBoundingClientRect();
+    drag = {
+      id: e.pointerId, startX: e.clientX, startY: e.clientY,
+      offsetX: e.clientX - rect.left - rect.width / 2,
+      offsetY: e.clientY - rect.top - rect.height / 2
+    };
+    button.setPointerCapture(e.pointerId);
+  });
+
+  function position(e) {
+    const area = button.parentElement.getBoundingClientRect();
+    return {
+      x: clamp((e.clientX - drag.offsetX - area.left) / Math.max(1, area.width)),
+      y: clamp((e.clientY - drag.offsetY - area.top) / Math.max(1, area.height))
+    };
+  }
+  button.addEventListener('pointermove', e => {
+    if (drag?.id !== e.pointerId) return;
+    if (!moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 7) return;
+    moved = true;
+    button.classList.add('dragging');
+    place(position(e));
+  });
+
+  function finish(e) {
+    if (drag?.id !== e.pointerId) return;
+    if (moved && e.type === 'pointerup') {
+      const { x, y } = position(e);
+      dock = { x: Math.round(x), y };
+      try { localStorage.setItem(key, JSON.stringify(dock)); } catch { /* 本次仍可拖动 */ }
+    }
+    drag = null;
+    button.classList.remove('dragging');
+    if (moved) place(dock);
+  }
+  button.addEventListener('pointerup', finish);
+  button.addEventListener('pointercancel', finish);
+  button.addEventListener('lostpointercapture', finish);
+  button.addEventListener('click', e => {
+    // 忽略拖动结束后合成的点击，保留键盘和辅助技术激活。
+    if (moved && e.detail !== 0) return;
+    openSheet(null);
+  });
+}
+
 function init() {
   loadProfiles();
   loadData();
@@ -2696,7 +2765,7 @@ function init() {
       switchTab(b.dataset.tab);
       window.scrollTo(0, 0);
     }));
-  document.getElementById('fab-add').addEventListener('click', () => openSheet(null));
+  initAddButton();
   document.getElementById('sheet-close').addEventListener('click', closeSheet);
   document.getElementById('overlay').addEventListener('click', closeSheet);
 

@@ -308,15 +308,56 @@ test('calendar preference persists and multi-select exposes all monthly records'
   assert.equal(c.storage.get('ledger.monthly.layout'), 'list');
 });
 
-test('mobile calendar hides padding cells and the add action belongs to navigation', () => {
+test('mobile calendar hides padding cells and the floating button is outside five navigation tabs', () => {
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
-  assert.match(html.match(/<nav class="tabbar"[\s\S]*?<\/nav>/)[0], /id="fab-add"/);
+  const nav = html.match(/<nav class="tabbar"[\s\S]*?<\/nav>/)[0];
+  assert.doesNotMatch(nav, /id="fab-add"/);
+  assert.equal(nav.match(/data-tab=/g).length, 5);
+  assert.match(html, /<div class="fab-area">\s*<button class="fab" id="fab-add"/);
   assert.equal(html.split('id="fab-add"').length, 2);
   const mobile = css.split(/@media \(max-width: 599px\)[^{]*\{/)[1].split('\n}')[0];
   assert.match(mobile, /\.calendar-blank \{ display: none/);
   assert.match(mobile, /\.calendar-grid \{ grid-template-columns: repeat\(4,/);
   assert.match(mobile, /\.calendar-weekday \{ display: inline/);
+});
+
+test('floating add button docks on drag, restores position and ignores the drag click', () => {
+  const c = setup();
+  const button = c.element('fab-add');
+  const events = {};
+  button.addEventListener = (name, fn) => { events[name] = fn; };
+  button.setPointerCapture = id => assert.equal(id, 1);
+  button.parentElement = { getBoundingClientRect: () => ({ left: 40, top: 110, width: 240, height: 400 }) };
+  button.getBoundingClientRect = () => ({ left: 254, top: 484, width: 52, height: 52 });
+  c.run('let opens = 0; openSheet = () => opens++; initAddButton()');
+  function send(type, clientX, clientY) {
+    events[type]({ type, pointerId: 1, isPrimary: true, button: 0, clientX, clientY, detail: 1 });
+  }
+  send('pointerdown', 280, 510);
+  send('pointermove', 100, 310);
+  assert.equal(button.style.left, '25%');
+  send('pointerup', 100, 310);
+  send('click');
+  assert.equal(c.run('opens'), 0);
+  assert.equal(button.style.left, '0%');
+  assert.equal(button.style.top, '50%');
+  button.style = {};
+  c.run('initAddButton()');
+  assert.equal(button.style.left, '0%');
+  assert.equal(button.style.top, '50%');
+  send('pointerdown', 280, 510);
+  send('pointermove', 400, -20);
+  assert.equal(button.style.top, '0%');
+  assert.equal(button.style.left, '100%');
+  send('pointercancel');
+  assert.equal(button.style.top, '50%');
+  assert.equal(button.style.left, '0%');
+  send('pointerdown', 280, 510);
+  send('pointermove', 278, 507);
+  send('pointerup', 278, 507);
+  send('click');
+  assert.equal(c.run('opens'), 1);
 });
 
 test('favorite fills a draft only, keeps the date, persists and can be removed', () => {

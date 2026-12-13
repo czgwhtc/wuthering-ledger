@@ -331,11 +331,11 @@
         <div class="page-title">关于</div>
       </div>
       <div class="card">
-        <div class="card-title">记账本 v6.0.0</div>
+        <div class="card-title">记账本 v6.0.1</div>
         <div class="card-hint">鸣潮主题记账 · 支持安装到主屏幕和离线使用</div>
         <details>
           <summary>日常记账与搜索</summary>
-          <p>点底栏「＋」记账。常用收支可收藏，下次点收藏项自动填入，确认保存后才会入账。房租、订阅等可在设置里添加为周期账单。</p>
+          <p>点「＋」悬浮球记账，拖动可换位置，松手后自动贴边。常用收支可收藏，下次点收藏项自动填入，确认保存后才会入账。房租、订阅等可在设置里添加为周期账单。</p>
           <p>点「今日」的日期可翻看往日账单。「本月」默认显示本期，可切换列表和日历。手机日历每行四天，按分类汇总，点日期可查看明细或补账。</p>
           <p>搜索支持备注、分类、角色、金额和日期，也可以直接点分类头像。</p>
         </details>
@@ -375,7 +375,6 @@
     <button class="tab-btn" data-tab="list">
       <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>本月</span>
     </button>
-    <button class="fab" id="fab-add" type="button" aria-label="记一笔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
     <button class="tab-btn" data-tab="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><span>搜索</span>
     </button>
@@ -386,6 +385,12 @@
       <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>我的</span>
     </button>
   </nav>
+
+  <div class="fab-area">
+    <button class="fab" id="fab-add" type="button" aria-label="记一笔" title="点击记账，拖动可贴边停放">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+    </button>
+  </div>
 
   <!-- 记一笔弹层 -->
   <div class="sheet-wrap" id="sheet-wrap" inert>

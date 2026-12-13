@@ -47,7 +47,7 @@
 
     <!-- 图表 -->
     <section class="view" id="view-charts">
-      <div class="page-title">图表</div>
+      <div class="page-title">收支分析</div>
       <div class="month-switcher" id="ms-charts"></div>
       <button class="yb-banner hidden" id="yb-banner" type="button"></button>
       <div class="card" id="donut-card"></div>
@@ -56,13 +56,17 @@
 
     <!-- 搜索 -->
     <section class="view" id="view-search">
+      <div class="page-title">搜索账单</div>
       <div class="search-hero" id="search-hero">
         <div class="search-box">
           <svg class="search-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-          <input id="search-input" type="search" placeholder="搜索账单：备注 / 分类 / 角色 / 金额 / 日期" autocomplete="off">
+          <input id="search-input" type="search" aria-label="搜索账单" placeholder="备注、分类、角色、金额或日期" autocomplete="off">
         </div>
         <div class="search-drop hidden" id="search-history"></div>
-        <div class="search-hint" id="search-hint">试试搜「美团」「餐饮」「爱弥斯」「25.5」「2026-10」</div>
+      </div>
+      <div class="card" id="search-hint">
+        <div class="card-title">常用关键词</div>
+        <div id="search-shortcuts"></div>
       </div>
       <div class="card hidden" id="search-results-card"><div id="search-results"></div></div>
     </section>
@@ -200,78 +204,84 @@
     <!-- 我的 -->
     <section class="view" id="view-me">
       <div class="page-title">我的</div>
-      <div class="card sub-entry" data-sub="view-profiles" role="button" tabindex="0">
-        <div class="sub-entry-row">
-          <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-profiles.png');background-position:50% 50%" title="珂莱塔"></span>
-          <div class="sub-entry-main">
-            <div class="sub-entry-title">账本</div>
-            <div class="sub-entry-sub">多人使用互不干扰</div>
+      <div class="card me-group">
+        <h2>账本管理</h2>
+        <div class="sub-entry" data-sub="view-profiles" role="button" tabindex="0">
+          <div class="sub-entry-row">
+            <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-profiles.png');background-position:50% 50%" title="珂莱塔"></span>
+            <div class="sub-entry-main">
+              <div class="sub-entry-title">账本</div>
+              <div class="sub-entry-sub" id="profile-summary">多人使用互不干扰</div>
+            </div>
+            <span class="sub-entry-go">›</span>
           </div>
-          <span class="sub-entry-go">›</span>
+        </div>
+        <div class="sub-entry" data-sub="view-budget" role="button" tabindex="0">
+          <div class="sub-entry-row">
+            <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-budget.png');background-position:50% 50%" title="赞妮"></span>
+            <div class="sub-entry-main">
+              <div class="sub-entry-title">每月支出预算</div>
+              <div class="sub-entry-sub" id="budget-summary">支出进度与超支提醒</div>
+            </div>
+            <span class="sub-entry-go">›</span>
+          </div>
+        </div>
+        <div class="sub-entry" data-sub="view-data" role="button" tabindex="0">
+          <div class="sub-entry-row">
+            <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-data.png');background-position:50% 50%" title="布兰特"></span>
+            <div class="sub-entry-main">
+              <div class="sub-entry-title">数据管理</div>
+              <div class="sub-entry-sub backup-status" id="backup-status"></div>
+            </div>
+            <span class="sub-entry-go">›</span>
+          </div>
+        </div>
+        <div class="sub-entry" data-sub="view-sync" role="button" tabindex="0">
+          <div class="sub-entry-row">
+            <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-sync.png');background-position:50% 50%" title="菲比"></span>
+            <div class="sub-entry-main">
+              <div class="sub-entry-title">云同步</div>
+              <div class="sub-entry-sub">手机电脑数据互通</div>
+            </div>
+            <span class="sub-entry-go">›</span>
+          </div>
         </div>
       </div>
-      <div class="card sub-entry" data-sub="view-sync" role="button" tabindex="0">
-        <div class="sub-entry-row">
-          <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-sync.png');background-position:50% 50%" title="菲比"></span>
-          <div class="sub-entry-main">
-            <div class="sub-entry-title">云同步</div>
-            <div class="sub-entry-sub">手机电脑数据互通</div>
+      <div class="card me-group">
+        <h2>偏好设置</h2>
+        <div class="sub-entry" data-sub="view-settings" role="button" tabindex="0">
+          <div class="sub-entry-row">
+            <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-settings.png');background-position:50% 50%" title="夏空"></span>
+            <div class="sub-entry-main">
+              <div class="sub-entry-title">设置</div>
+              <div class="sub-entry-sub">明细版式 · 账单导入 · 账期设置</div>
+            </div>
+            <span class="sub-entry-go">›</span>
           </div>
-          <span class="sub-entry-go">›</span>
         </div>
-      </div>
-      <div class="card sub-entry" data-sub="view-budget" role="button" tabindex="0">
-        <div class="sub-entry-row">
-          <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-budget.png');background-position:50% 50%" title="赞妮"></span>
-          <div class="sub-entry-main">
-            <div class="sub-entry-title">每月支出预算</div>
-            <div class="sub-entry-sub">支出进度与超支提醒</div>
+        <button class="sub-entry wallpaper-entry" data-sub="view-background" type="button">
+          <span class="sub-entry-row">
+            <span class="sub-entry-icon" style="--c:#a5c9ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-4 3 2 4-5 5 6"/></svg></span>
+            <span class="sub-entry-main"><span class="sub-entry-title">背景设置</span><span class="sub-entry-sub" id="wallpaper-summary"></span></span>
+            <span class="sub-entry-go">›</span>
+          </span>
+        </button>
+        <div class="sub-entry" data-sub="view-music" role="button" tabindex="0">
+          <div class="sub-entry-row">
+            <span class="sub-entry-icon" style="--c:#5a70e8" title="背景音乐"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+            <div class="sub-entry-main"><div class="sub-entry-title">背景音乐</div><div class="sub-entry-sub">选择曲目 · 导入本地音频 · 播放控制</div></div>
+            <span class="sub-entry-go">›</span>
           </div>
-          <span class="sub-entry-go">›</span>
         </div>
-      </div>
-      <div class="card sub-entry" data-sub="view-data" role="button" tabindex="0">
-        <div class="sub-entry-row">
-          <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-data.png');background-position:50% 50%" title="布兰特"></span>
-          <div class="sub-entry-main">
-            <div class="sub-entry-title">数据管理</div>
-            <div class="sub-entry-sub backup-status" id="backup-status"></div>
+        <div class="sub-entry" data-sub="view-about" role="button" tabindex="0">
+          <div class="sub-entry-row">
+            <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-about.png');background-position:50% 50%" title="洛可可"></span>
+            <div class="sub-entry-main">
+              <div class="sub-entry-title">关于</div>
+              <div class="sub-entry-sub">版本信息 · 功能一览</div>
+            </div>
+            <span class="sub-entry-go">›</span>
           </div>
-          <span class="sub-entry-go">›</span>
-        </div>
-      </div>
-      <div class="card sub-entry" data-sub="view-settings" role="button" tabindex="0">
-        <div class="sub-entry-row">
-          <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-settings.png');background-position:50% 50%" title="夏空"></span>
-          <div class="sub-entry-main">
-            <div class="sub-entry-title">设置</div>
-            <div class="sub-entry-sub">明细版式 · 账单导入 · 账期设置</div>
-          </div>
-          <span class="sub-entry-go">›</span>
-        </div>
-      </div>
-      <button class="card sub-entry wallpaper-entry" data-sub="view-background" type="button">
-        <span class="sub-entry-row">
-          <span class="sub-entry-icon" style="--c:#a5c9ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-4 3 2 4-5 5 6"/></svg></span>
-          <span class="sub-entry-main"><span class="sub-entry-title">背景设置</span><span class="sub-entry-sub" id="wallpaper-summary"></span></span>
-          <span class="sub-entry-go">›</span>
-        </span>
-      </button>
-      <div class="card sub-entry" data-sub="view-about" role="button" tabindex="0">
-        <div class="sub-entry-row">
-          <span class="sub-entry-ava" style="background-image:url('assets/chara/me-av-about.png');background-position:50% 50%" title="洛可可"></span>
-          <div class="sub-entry-main">
-            <div class="sub-entry-title">关于</div>
-            <div class="sub-entry-sub">版本信息 · 功能一览</div>
-          </div>
-          <span class="sub-entry-go">›</span>
-        </div>
-      </div>
-      <div class="card sub-entry" data-sub="view-music" role="button" tabindex="0">
-        <div class="sub-entry-row">
-          <span class="sub-entry-icon" style="--c:#5a70e8" title="背景音乐"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
-          <div class="sub-entry-main"><div class="sub-entry-title">背景音乐</div><div class="sub-entry-sub">选择曲目 · 导入本地音频 · 播放控制</div></div>
-          <span class="sub-entry-go">›</span>
         </div>
       </div>
     </section>
@@ -321,34 +331,34 @@
         <div class="page-title">关于</div>
       </div>
       <div class="card">
-        <div class="card-title">关于</div>
-        <div class="card-hint">
-          记账本 v5.9.0 · 鸣潮主题记账<br>
-          · 日历点开当天明细，按选中日期补账<br>
-          · 本月支出与上期同期对比，支持自定义账期<br>
-          · 双击空白处欣赏壁纸，再双击返回<br>
-          · 在「数据管理」恢复本机 30 天内删除的账单<br>
-          · 手机日历每行四天，底部导航栏点「＋」记账<br>
-          · 记一笔可收藏常用收支，点击收藏填入，确认后保存<br>
-          · 我的页面显示本机各账本的备份进度<br>
-          · 月度明细支持列表 / 日历版式，设置中切换；日历按天汇总分类金额<br>
-          · 月度明细进入默认显示本期，同步后自动校正账期归属<br>
-          · 每日明细：进入即看当天账单，可翻任意日期<br>
-          · 账单导入：微信 / 支付宝 CSV 一键批量入账（设置页）<br>
-          · 年度账单「时光回响」支持按章节跳转、逐月查看收支和隐藏小结金额（图表页顶部）<br>
-          · 搜索：备注 / 分类 / 角色 / 金额 / 日期一搜即达<br>
-          · 周期账单：房租/订阅每月自动记入（设置里开关）<br>
-          · 日预算 = 本期截至前一天的剩余预算 ÷ 本期总天数（不扣当天支出）<br>
-          · 点击日预算查看计算明细、当日与本期超支情况<br>
-          · 单条 / 批量删除后，8 秒内可撤销最近一次删除<br>
-          · 账期起始日：可按发薪日记账期（设置里开关）<br>
-          · 39 张角色壁纸可固定或随机轮换，支持调节透明度和亮度<br>
-          · 分类头像与角色立绘来自鸣潮 BWIKI / 官网（版权归库洛游戏所有）<br>
-          · 背景音乐《繁星，新生，与你 Astrum Unicum》<br>
-          · 支持多账本、批量删除、自动云同步（GitHub / Gitee，可选）<br>
-          · 账单数据只保存在本机浏览器；仅开启云同步后才会上传（且为加密数据）<br>
-          · 可安装为独立 App（PWA），离线可用
-        </div>
+        <div class="card-title">记账本 v6.0.0</div>
+        <div class="card-hint">鸣潮主题记账 · 支持安装到主屏幕和离线使用</div>
+        <details>
+          <summary>日常记账与搜索</summary>
+          <p>点底栏「＋」记账。常用收支可收藏，下次点收藏项自动填入，确认保存后才会入账。房租、订阅等可在设置里添加为周期账单。</p>
+          <p>点「今日」的日期可翻看往日账单。「本月」默认显示本期，可切换列表和日历。手机日历每行四天，按分类汇总，点日期可查看明细或补账。</p>
+          <p>搜索支持备注、分类、角色、金额和日期，也可以直接点分类头像。</p>
+        </details>
+        <details>
+          <summary>预算与账期</summary>
+          <p>日预算为截至昨天的本期剩余预算除以本期总天数。点日预算查看计算明细和超支情况。</p>
+          <p>可在设置中按发薪日调整账期起始日，在「本月」查看与上期同期的支出对比。</p>
+        </details>
+        <details>
+          <summary>年度账单与壁纸</summary>
+          <p>从「图表」进入年度账单「时光回响」，可跳转章节、逐月查看收支、隐藏小结金额。</p>
+          <p>双击空白处欣赏壁纸，再双击返回。在「我的」可固定喜欢的壁纸、随机轮换或调节卡片透明度和背景亮度。</p>
+        </details>
+        <details>
+          <summary>账本、备份与恢复</summary>
+          <p>账单默认保存在本机浏览器。开启云同步后，账单加密上传至所选的 GitHub 或 Gitee。可在「我的」查看各账本备份进度，支持导入微信和支付宝 CSV 账单。</p>
+          <p>长按账单可删除或多选。最近一次删除可在 8 秒内撤销，也可在「数据管理」恢复本机 30 天内删除的账单。</p>
+        </details>
+        <details>
+          <summary>素材与音乐</summary>
+          <p>分类头像与角色立绘来自鸣潮 BWIKI 和官网，版权归库洛游戏所有。</p>
+          <p>背景音乐《繁星，新生，与你 Astrum Unicum》</p>
+        </details>
       </div>
     </section>
   </main>
@@ -359,7 +369,7 @@
   </button>
 
   <nav class="tabbar" aria-label="主导航">
-    <button class="tab-btn active" data-tab="day">
+    <button class="tab-btn active" aria-current="page" data-tab="day">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9.5h18M8 14h3m4 0h1M8 17.5h3m4 0h1"/></svg><span>今日</span>
     </button>
     <button class="tab-btn" data-tab="list">
@@ -378,7 +388,7 @@
   </nav>
 
   <!-- 记一笔弹层 -->
-  <div class="sheet-wrap" id="sheet-wrap">
+  <div class="sheet-wrap" id="sheet-wrap" inert>
     <div class="overlay" id="overlay"></div>
     <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="记一笔">
       <div class="sheet-wave" aria-hidden="true">
@@ -413,13 +423,21 @@
           <button class="sheet-close" id="sheet-close" aria-label="关闭">×</button>
         </div>
         <div id="quick-list" aria-label="常用收支" hidden></div>
-        <div class="seg" id="sheet-type">
-          <button type="button" data-type="expense" class="active">支出</button>
-          <button type="button" data-type="income">收入</button>
-        </div>
-        <div class="amount-row">
-          <span class="cur">¥</span>
-          <input id="amount-input" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" autocomplete="off">
+        <div class="entry-head">
+          <div class="entry-fields">
+            <div class="seg" id="sheet-type">
+              <button type="button" data-type="expense" class="active">支出</button>
+              <button type="button" data-type="income">收入</button>
+            </div>
+            <div class="amount-row">
+              <span class="cur">¥</span>
+              <input id="amount-input" aria-label="金额（元）" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" autocomplete="off">
+            </div>
+          </div>
+          <button type="button" class="sheet-chara" aria-label="切换角色立绘">
+            <img id="chara-art" alt="角色立绘">
+            <span class="chara-tag" id="chara-name"></span>
+          </button>
         </div>
         <div class="cat-grid" id="cat-grid"></div>
         <div class="form-grid">
@@ -430,10 +448,6 @@
           <button id="btn-delete" class="btn-danger hidden">删除</button>
           <button id="btn-save" class="btn-primary">保存</button>
         </div>
-      </div>
-      <div class="sheet-chara">
-        <img id="chara-art" alt="角色立绘">
-        <div class="chara-tag" id="chara-name"></div>
       </div>
     </div>
   </div>

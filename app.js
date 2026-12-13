@@ -158,7 +158,7 @@ function showBackground(bg, pin = false) {
     const a = document.getElementById('bg-layer'), b = document.getElementById('bg-alt');
     const [front, back] = a.classList.contains('show') ? [a, b] : [b, a];
     back.style.backgroundImage = 'url("' + bg.file + '")';
-    back.style.backgroundPosition = bg.pos;
+    back.style.backgroundPosition = `var(--landscape-position, ${bg.pos})`;
     back.classList.add('show');
     front.classList.remove('show');
     bgCurrentFile = bg.file;
@@ -758,6 +758,20 @@ function openBudgetDetails() {
   if (!dialog.open) dialog.showModal();
 }
 
+function summaryHTML(income, expense, period) {
+  const amount = fmtYuan(expense);
+  return `<div class="summary-grid${amount.length > 9 ? ' wide-amount' : ''}">
+    <div class="sum-main"><span class="sum-label">${period}支出</span><strong>${amount}</strong></div>
+    <div class="sum-item"><span class="sum-label">收入</span><b class="c-income">${fmtYuan(income)}</b></div>
+    <div class="sum-item"><span class="sum-label">结余</span><b class="${income < expense ? 'c-expense' : ''}">${fmtYuan(income - expense)}</b></div>
+  </div>`;
+}
+
+const emptyIcon = `<svg class="empty-icon" width="44" height="44" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+  <path d="M23 15v13l-4-3-4 3-4-3-4 3V5h10M11 11h5m-5 5h8m-8 5h4"/>
+  <path d="M24 2q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6Z"/>
+</svg>`;
+
 function renderDay() {
   const sw = document.getElementById('day-switcher');
   const records = state.data.records
@@ -767,8 +781,10 @@ function renderDay() {
 
   sw.innerHTML = `
     <button class="ms-btn" data-act="dprev" aria-label="前一天">‹</button>
-    <div class="ms-label">${dayLabel(state.viewDate).replace(' · 今天', '')}
-      <input type="date" id="day-jump" value="${state.viewDate}" aria-label="选择日期">
+    <div class="ms-label">
+      <label class="day-picker">${state.viewDate.slice(0, 4)}年${dayLabel(state.viewDate).replace(' · 今天', '')}
+        <input type="date" id="day-jump" value="${state.viewDate}" aria-label="选择日期">
+      </label>
       ${isToday ? '' : '<button class="ms-now" data-act="dnow">回今天</button>'}
     </div>
     <button class="ms-btn" data-act="dnext" aria-label="后一天">›</button>`;
@@ -779,7 +795,7 @@ function renderDay() {
   let dayBudgetHTML = '';
   const budget = state.data.settings.monthlyBudget;
   if (budget > 0) {
-    const { days, remaining: periodRemaining, dayBudget } = dailyBudgetDetails(state.viewDate);
+    const { dayBudget } = dailyBudgetDetails(state.viewDate);
     const pct = dayBudget > 0
       ? Math.min(999, Math.round(expense / dayBudget * 100))
       : (expense > 0 ? 999 : 0);
@@ -792,22 +808,17 @@ function renderDay() {
       <button type="button" class="budget budget-open" aria-label="查看日预算计算明细" aria-haspopup="dialog">
         <div class="budget-text ${cls}">${txt}</div>
         <div class="bbar"><div class="bfill ${cls}" style="width:${Math.min(100, pct)}%"></div></div>
-        <div class="budget-sub">本期剩余预算 ${fmtYuan(periodRemaining)} ÷ 账期 ${days} 天（仅扣除此前支出）<span class="budget-detail-link">查看明细 ›</span></div>
+        <span class="budget-detail-link">查看预算计算明细 ›</span>
       </button>`;
   }
 
   document.getElementById('day-summary-card').innerHTML = `
-    <div class="summary-grid">
-      <div class="sum-item"><span class="sum-label">支出</span><span class="sum-val c-expense">${fmtYuan(expense)}</span></div>
-      <div class="sum-item"><span class="sum-label">收入</span><span class="sum-val c-income">${fmtYuan(income)}</span></div>
-      <div class="sum-item"><span class="sum-label">结余</span><span class="sum-val ${income - expense >= 0 ? '' : 'c-expense'}">${fmtYuan(income - expense)}</span></div>
-    </div>${dayBudgetHTML}
-    <div class="day-count">${records.length ? `共 ${records.length} 笔` : ''}</div>`;
+    ${summaryHTML(income, expense, isToday ? "今日" : "当日")}${dayBudgetHTML}`;
 
   const box = document.getElementById('day-record-list');
-  box.innerHTML = (state.manageMode ? manageBarHTML(records) : '') + (records.length
+  box.innerHTML = (records.length || state.manageMode ? manageBarHTML(records, false) : '') + (records.length
     ? records.map(rowHTML).join('')
-    : `<div class="empty"><div class="empty-icon">🌤️</div><div>${isToday ? '今天还没有账单' : '这一天没有账单'}</div><div class="empty-hint">点击下方 ＋ 记一笔吧</div></div>`);
+    : `<div class="empty">${emptyIcon}<div>${isToday ? '今天还没有账单' : '这一天没有账单'}</div><div class="empty-hint">点击下方 ＋ 记一笔吧</div></div>`);
 }
 
 function renderAll() {
@@ -899,7 +910,7 @@ function renderSearchResults() {
   view.classList.add('has-results');
   const rows = searchRecords(q);
   if (!rows.length) {
-    box.innerHTML = `<div class="empty"><div class="empty-icon">🌫️</div><div>没找到与「${esc(q)}」相关的账单</div></div>`;
+    box.innerHTML = `<div class="empty">${emptyIcon}<div>没找到与「${esc(q)}」相关的账单</div></div>`;
     return;
   }
   const { income, expense } = sumsOf(rows);
@@ -923,6 +934,12 @@ function renderSearchResults() {
 }
 
 function renderSearch() {
+  const shortcuts = document.getElementById('search-shortcuts');
+  if (!shortcuts.innerHTML) {
+    shortcuts.innerHTML = CATEGORIES.expense.map(c =>
+      `<button type="button" data-q="${c.name}" aria-label="搜索${c.name}">${catAvatarHTML(c)}${c.name}</button>`
+    ).join('');
+  }
   renderSearchHistory();
   renderSearchResults();
 }
@@ -1014,11 +1031,14 @@ function onBatchDeleteClick() {
   renderAll();
 }
 
-function manageBarHTML(records) {
+function manageBarHTML(records, monthly = true) {
   if (!state.manageMode) {
     return `<div class="manage-bar">
-      <span class="manage-hint">本月共 ${records.length} 笔</span>
-      <button class="manage-btn" data-manage="enter">批量删除</button>
+      <span class="manage-hint">${monthly ? '本期' : '当日'}共 ${records.length} 笔</span>
+      <span class="manage-group">
+        ${monthly ? `<button type="button" class="manage-btn layout-toggle" data-toggle-layout>切换${monthlyLayout === 'calendar' ? '列表' : '日历'}</button>` : ''}
+        ${records.length ? '<button class="manage-btn" data-manage="enter">批量删除</button>' : ''}
+      </span>
     </div>`;
   }
   const n = records.filter(r => state.selectedIds.has(r.id)).length;
@@ -1063,7 +1083,7 @@ function calendarHTML(records) {
   }
   cells += '<span class="calendar-blank" aria-hidden="true"></span>'.repeat((7 - count % 7) % 7);
 
-  return `<div class="calendar-hint">按分类汇总 · 金额单位：元<br>点击日期查看明细或补账</div>
+  return `<div class="calendar-hint">分类合计（元） · 点日期查看明细或补账</div>
     <div class="ledger-calendar"><div class="calendar-week">${['一','二','三','四','五','六','日'].map(d => `<span>${d}</span>`).join('')}</div><div class="calendar-grid">${cells}</div></div>`;
 }
 
@@ -1143,11 +1163,7 @@ function renderList() {
   }
 
   document.getElementById('summary-card').innerHTML = `
-    <div class="summary-grid">
-      <div class="sum-item"><span class="sum-label">支出</span><span class="sum-val c-expense">${fmtYuan(expense)}</span></div>
-      <div class="sum-item"><span class="sum-label">收入</span><span class="sum-val c-income">${fmtYuan(income)}</span></div>
-      <div class="sum-item"><span class="sum-label">结余</span><span class="sum-val ${income - expense >= 0 ? '' : 'c-expense'}">${fmtYuan(income - expense)}</span></div>
-    </div>${budgetHTML}${periodComparison(state.viewMonth)}`;
+    ${summaryHTML(income, expense, periodStartDay() === 1 ? "当月" : "本期")}${budgetHTML}${periodComparison(state.viewMonth)}`;
 
   const listBox = document.getElementById('record-list');
   document.getElementById('list-card').classList.toggle('calendar-card', monthlyLayout === 'calendar' && !state.manageMode);
@@ -1157,9 +1173,9 @@ function renderList() {
     return;
   }
   if (records.length === 0) {
-    listBox.innerHTML = (state.manageMode ? manageBarHTML(records) : '') + `
+    listBox.innerHTML = manageBarHTML(records) + `
       <div class="empty">
-        <div class="empty-icon">🧾</div>
+        ${emptyIcon}
         <div>本月还没有账单</div>
         <div class="empty-hint">点击下方 ＋ 记一笔吧</div>
       </div>`;
@@ -1227,14 +1243,14 @@ function renderCharts() {
 
   document.getElementById('donut-card').innerHTML = `
     <div class="card-title">支出分类 · ${donutTitle}</div>
-    ${donutSVG(items, expense, donutTitle)}
+    ${expense ? donutSVG(items, expense, donutTitle) : `<div class="empty">${emptyIcon}<div>本期暂无支出</div></div>`}
     <div class="legend">${items.map(it => `
-      <div class="legend-row">
+      <div class="legend-row" style="--tone:${it.color};--share:${expense ? it.cents / expense * 100 : 0}%">
         <span class="dot" style="background:${it.color}"></span>
         <img class="legend-ava" src="${it.avatar}" alt="" loading="lazy" onerror="this.remove()">
         <span class="legend-name">${it.name}</span>
         <span class="legend-val">${fmtYuan(it.cents)}</span>
-        <span class="legend-pct">${expense ? Math.round(it.cents / expense * 100) : 0}%</span>
+        <span class="legend-pct">${expense ? (it.cents / expense * 100).toFixed(1) : 0}%</span>
       </div>`).join('')}
     </div>`;
 
@@ -1258,7 +1274,7 @@ function donutSVG(items, totalCents, monthNum) {
   const C = 2 * Math.PI * 78;
   let body = '';
   if (!items.length) {
-    body = `<circle cx="100" cy="100" r="78" fill="none" stroke="#edf0f3" stroke-width="30"/>`;
+    body = `<circle cx="100" cy="100" r="78" fill="none" stroke="#ffffff24" stroke-width="30"/>`;
   } else {
     let acc = 0;
     for (const it of items) {
@@ -1272,7 +1288,7 @@ function donutSVG(items, totalCents, monthNum) {
   <svg class="donut" viewBox="0 0 200 200" role="img" aria-label="支出分类占比">
     ${body}
     <text x="100" y="92" text-anchor="middle" class="svg-label">${monthNum} · 支出</text>
-    <text x="100" y="116" text-anchor="middle" class="svg-total">${fmtYuan(totalCents)}</text>
+    <text x="100" y="116" text-anchor="middle" class="svg-total" style="font-size:${Math.min(18, 190 / fmtYuan(totalCents).length)}px">${fmtYuan(totalCents)}</text>
   </svg>`;
 }
 
@@ -1306,6 +1322,9 @@ function barsSVG(rows) {
 }
 
 function renderMe() {
+  document.getElementById('profile-summary').textContent = `${state.profileName} · 共 ${state.data.records.length} 笔`;
+  const budget = state.data.settings.monthlyBudget;
+  document.getElementById('budget-summary').textContent = budget ? `每期 ${fmtYuan(budget)}` : '设置预算与超支提醒';
   if (state.tab === 'me') renderBackupStatus();
   if (openSubId === 'view-data') renderTrash();
   const input = document.getElementById('budget-input');
@@ -1936,7 +1955,9 @@ function openSheet(record) {
   renderQuickList();
   document.getElementById('sheet').scrollTop = 0;
   pickRandomCharaArt();
-  document.getElementById('sheet-wrap').classList.add('open');
+  const wrap = document.getElementById('sheet-wrap');
+  wrap.inert = false;
+  wrap.classList.add('open');
   if (document.getElementById('quick-list').hidden) setTimeout(() => {
     if (document.getElementById('sheet-wrap').classList.contains('open')) document.getElementById('amount-input').focus();
   }, 260);
@@ -1956,18 +1977,10 @@ function pickRandomCharaArt() {
   img.style.animation = '';
 }
 
-/* 立绘统一按固定高度显示：宽构图（爱弥斯/心等近方形）会等比放大，
-   多出的宽度向左溢出到表单下方，视觉大小与窄长构图一致 */
-function sizeCharaArt(img) {
-  const natW = img.naturalWidth, natH = img.naturalHeight;
-  if (!natW || !natH) return;
-  const targetH = window.innerWidth <= 400 ? 190 : 230;
-  img.style.width = Math.round(targetH * natW / natH) + 'px';
-  img.style.height = targetH + 'px';
-}
-
 function closeSheet() {
-  document.getElementById('sheet-wrap').classList.remove('open');
+  const wrap = document.getElementById('sheet-wrap');
+  wrap.inert = true;
+  wrap.classList.remove('open');
   state.editingId = null;
   resetDeleteBtn();
 }
@@ -2518,13 +2531,18 @@ function switchTab(tab) {
   state.tab = tab;
   if (tab === 'me') renderBackupStatus();
   document.querySelectorAll('.tab-btn')
-    .forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    .forEach(b => {
+      const active = b.dataset.tab === tab;
+      b.classList.toggle('active', active);
+      if (active) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
   document.querySelectorAll('.view')
     .forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
   closeSub();  // 切换主页面时收起子页
   if (tab === 'search') {
     renderSearch();
-    setTimeout(() => document.getElementById('search-input').focus(), 120);
+    if (window.matchMedia?.('(pointer: fine)').matches) document.getElementById('search-input').focus();
   }
 }
 
@@ -2835,6 +2853,11 @@ function init() {
 
   document.getElementById('monthly-layout').addEventListener('change', e => setMonthlyLayout(e.target.value));
   document.getElementById('record-list').addEventListener('click', e => {
+    if (e.target.closest('[data-toggle-layout]')) {
+      setMonthlyLayout(monthlyLayout === 'calendar' ? 'list' : 'calendar');
+      document.querySelector('[data-toggle-layout]')?.focus({ preventScroll: true });
+      return;
+    }
     const day = e.target.closest('[data-calendar-date]');
     if (!day) return;
     openCalendarDay(day.dataset.calendarDate);
@@ -2904,6 +2927,17 @@ function init() {
   const sInput = document.getElementById('search-input');
   const sDrop = document.getElementById('search-history');
   let searchTimer = null;
+  function searchByKeyword(q) {
+    clearTimeout(searchTimer);
+    exitManageMode();
+    sInput.value = q;
+    hideSearchDrop();
+    renderSearchResults();
+  }
+  document.getElementById('search-shortcuts').addEventListener('click', e => {
+    const item = e.target.closest('[data-q]');
+    if (item) searchByKeyword(item.dataset.q);
+  });
   sInput.addEventListener('input', () => {
     exitManageMode();
     hideSearchDrop();
@@ -2930,12 +2964,7 @@ function init() {
       return;
     }
     const item = e.target.closest('.search-drop-item');
-    if (item) {
-      exitManageMode();
-      sInput.value = item.dataset.q;
-      hideSearchDrop();
-      renderSearchResults();
-    }
+    if (item) searchByKeyword(item.dataset.q);
   });
   // 点搜索结果 → 编辑该笔
   document.getElementById('search-results').addEventListener('click', e => {
@@ -2963,17 +2992,22 @@ function init() {
   initYearBill();
 
   // 子页入口与返回（账本/云同步/预算/数据管理/设置）
-  document.querySelectorAll('.sub-entry').forEach(el =>
-    el.addEventListener('click', () => openSub(el.dataset.sub)));
+  document.querySelectorAll('.sub-entry').forEach(el => {
+    el.addEventListener('click', () => openSub(el.dataset.sub));
+    if (el.matches('[role="button"]')) el.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      el.click();
+    });
+  });
   document.querySelectorAll('.back-btn').forEach(el =>
     el.addEventListener('click', () => {
       closeSub();
       window.scrollTo(0, 0);
     }));
 
-  // 记一笔弹层：点立绘换一张；换图/加载后按统一高度排版
+  // 记一笔弹层：点立绘换一张
   document.querySelector('.sheet-chara').addEventListener('click', pickRandomCharaArt);
-  document.getElementById('chara-art').addEventListener('load', e => sizeCharaArt(e.target));
 
   switchTab('day');
   renderAll();

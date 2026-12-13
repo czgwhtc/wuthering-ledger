@@ -292,6 +292,8 @@ test('calendar preference persists and multi-select exposes all monthly records'
   const c = setup();
   c.run("state.viewMonth = '2026-11'; setMonthlyLayout('calendar');");
   assert.equal(c.storage.get('ledger.monthly.layout'), 'calendar');
+  assert.match(c.element('record-list').innerHTML, /切换列表/);
+  assert.equal(c.element('monthly-layout').value, 'calendar');
   c.sandbox.records = [record('a', '2026-11-10'), record('b', '2026-11-11')];
   c.run("state.data.records = records; state.tab = 'list'; enterManageMode('a');");
   const html = c.element('record-list').innerHTML;
@@ -301,6 +303,8 @@ test('calendar preference persists and multi-select exposes all monthly records'
   c.run('exitManageMode();');
   assert.ok(c.element('record-list').innerHTML.includes('data-calendar-date='));
   c.run("setMonthlyLayout('list');");
+  assert.match(c.element('record-list').innerHTML, /切换日历/);
+  assert.equal(c.element('monthly-layout').value, 'list');
   assert.equal(c.storage.get('ledger.monthly.layout'), 'list');
 });
 
@@ -309,7 +313,7 @@ test('mobile calendar hides padding cells and the add action belongs to navigati
   const css = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
   assert.match(html.match(/<nav class="tabbar"[\s\S]*?<\/nav>/)[0], /id="fab-add"/);
   assert.equal(html.split('id="fab-add"').length, 2);
-  const mobile = css.split('@media (max-width: 520px) {')[1].split('\n}')[0];
+  const mobile = css.split(/@media \(max-width: 599px\)[^{]*\{/)[1].split('\n}')[0];
   assert.match(mobile, /\.calendar-blank \{ display: none/);
   assert.match(mobile, /\.calendar-grid \{ grid-template-columns: repeat\(4,/);
   assert.match(mobile, /\.calendar-weekday \{ display: inline/);
@@ -318,6 +322,10 @@ test('mobile calendar hides padding cells and the add action belongs to navigati
 test('favorite fills a draft only, keeps the date, persists and can be removed', () => {
   const c = setup();
   c.run("pickRandomCharaArt = () => {}; openSheet(null); renderCatGrid('food')");
+  assert.equal(c.element('sheet-wrap').inert, false);
+  c.run('closeSheet()');
+  assert.equal(c.element('sheet-wrap').inert, true);
+  c.run("openSheet(null); renderCatGrid('food')");
   c.element('amount-input').value = '5.10';
   c.element('note-input').value = '早餐<test>';
   c.run("toggleQuickEntry(); loadData(); openSheet(null)");
@@ -565,4 +573,21 @@ test('annual entry hides for empty and future-only ledgers', () => {
   c.run('records[0].date = todayStr(); renderYbBanner()');
   assert.equal(c.element('yb-banner').classList.contains('hidden'), false);
   assert.match(c.element('yb-banner').innerHTML, /2026/);
+});
+
+test('day summary, category shortcuts and search results agree on the selected expenses', () => {
+  const c = setup();
+  c.sandbox.records = [
+    { ...record('meal', '2026-11-10', 510), category: 'food' },
+    record('other', '2026-11-09', 2150)
+  ];
+  c.run("state.data.records = records; state.viewDate = '2026-11-10'; renderDay(); renderSearch()");
+  assert.match(c.element('day-summary-card').innerHTML, /今日支出[\s\S]*5\.10/);
+  assert.match(c.element('day-record-list').innerHTML, /data-id="meal"/);
+  assert.match(c.element('search-shortcuts').innerHTML, /data-q="餐饮"/);
+  c.element('search-input').value = '餐饮';
+  c.run('renderSearchResults()');
+  assert.match(c.element('search-results').innerHTML, /data-id="meal"/);
+  assert.doesNotMatch(c.element('search-results').innerHTML, /data-id="other"/);
+  assert.match(c.run("summaryHTML(0, 123456789, '今日')"), /wide-amount/);
 });

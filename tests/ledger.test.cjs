@@ -538,6 +538,24 @@ test('annual pages switch years, support income-only records and mask summary am
   assert.doesNotMatch(c.run('yb.masked = true; ybPageHTML(6)'), /¥|1,000/);
 });
 
+test('annual navigation highlights each chapter and limits the month controls to elapsed months', () => {
+  const c = setup();
+  c.sandbox.records = [record('a', '2026-01-12', 510), record('b', '2026-11-02', 100, 'income')];
+  c.run('state.data.records = records; openYearBill(); ybGo(2)');
+  const nav = c.element('yb-dots').innerHTML;
+  assert.equal((nav.match(/data-ybpage=/g) || []).length, 7);
+  assert.match(nav, /aria-label="月度收支" aria-current="step"/);
+  const january = c.element('yb-stage').innerHTML;
+  assert.match(january, /aria-label="上个月" disabled/);
+  assert.doesNotMatch(january, /aria-label="下个月" disabled/);
+  const november = c.run('yb.month = 10; ybPageHTML(2)');
+  assert.match(november, /aria-label="下个月" disabled/);
+  assert.match(november, /aria-label="12月" aria-pressed="false" disabled/);
+  assert.match(november, /本月结余<strong>¥1.00/);
+  c.run('ybGo(4)');
+  assert.equal(c.element('yb-next')['aria-label'], '完成');
+});
+
 test('annual entry hides for empty and future-only ledgers', () => {
   const c = setup();
   c.sandbox.records = [record('a', '2027-01-01')];

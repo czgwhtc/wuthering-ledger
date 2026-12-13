@@ -14,7 +14,7 @@ function setup({ splash = false, readyState = 'complete' } = {}) {
       elements.set(id, { id, value: '', innerHTML: '', textContent: '', options: [],
         classList: { add: x => classes.add(x), remove: x => classes.delete(x),
           contains: x => classes.has(x), toggle: (x, on) => on ? classes.add(x) : classes.delete(x) },
-        style: {}, append() {}, setAttribute(k,v) { this[k] = String(v); }, addEventListener() {}, focus() {}, showModal() { this.open = true; }, close() { this.open = false; }, remove() { this.removed = true; },
+        style: {}, append() {}, contains() { return false; }, setAttribute(k,v) { this[k] = String(v); }, addEventListener() {}, focus() {}, showModal() { this.open = true; }, close() { this.open = false; }, remove() { this.removed = true; },
       });
     }
     return elements.get(id);
@@ -478,4 +478,73 @@ test('manual recovery reduces the active undo count without duplicating restored
   c.run("deleteRecordsWithUndo(new Set(['a'])); restoreTrash(new Set(['a']), state.data.deleted.a)");
   assert.equal(c.element('delete-undo').hidden, true);
   assert.equal(c.run('deleteUndo'), null);
+});
+
+test('annual review uses local today, groups repeated dates and keeps the longest run across months', () => {
+  const c = setup();
+  c.sandbox.records = [
+    record('future', '2026-11-11', 900000), record('later', '2027-01-01'),
+    record('a', '2026-11-01', 11000), record('b', '2026-10-31', 10000),
+    record('pay', '2026-10-31', 32000, 'income'), record('c', '2026-11-02', 10400),
+    record('previous', '2025-12-31'), record('today', '2026-11-10', 100, 'income'),
+  ];
+  c.run('state.data.records = records; state.data.settings.periodStartDay = 15');
+  assert.equal(c.run('yearsWithData().join()'), '2026,2025');
+  const s = c.run('yearStats("2026")');
+  assert.deepEqual([s.days, s.count, s.elapsed, s.average], [4, 5, 314, 100]);
+  assert.deepEqual([s.bestStreak, s.streakStart, s.streakEnd], [3, '2026-10-31', '2026-11-02']);
+  assert.deepEqual([s.income, s.expense, s.balance], [32100, 31400, 700]);
+  assert.deepEqual([s.months[9].income, s.months[10].expense, s.peak], [32000, 21400, 10]);
+  assert.equal(s.daily.get('2026-10-31'), 2);
+  assert.equal(s.last, '2026-11-10');
+  assert.equal(c.run('yearStats("2025").elapsed'), 365);
+});
+
+test('annual heatmap, category ranking and streak include leap day', () => {
+  const c = setup();
+  c.sandbox.records = [
+    {...record('1', '2024-02-28', 510), category: 'food'},
+    {...record('2', '2024-02-29', 520), category: 'food'},
+    {...record('3', '2024-03-01', 35570), category: 'shopping', note: '<img onerror="x">'},
+  ];
+  const s = c.run('state.data.records = records; openYearBill("2024"); yb.stats');
+  assert.deepEqual([s.elapsed, s.average, s.bestStreak], [366, 100, 3]);
+  assert.deepEqual([s.categories[0].key, s.frequent.key, s.frequent.monthly[1], s.frequent.largest.id], ['shopping', 'food', 1030, '2']);
+  assert.equal(c.run('ybPageHTML(1)').match(/title="2024-/g).length, 366);
+  assert.match(c.run('ybPageHTML(4)'), /av-food.png/);
+  assert.match(c.run('ybPageHTML(4)'), /¥5.15/);
+  assert.match(c.run('ybPageHTML(5)'), /&lt;img onerror=&quot;x&quot;&gt;/);
+  assert.doesNotMatch(c.run('ybPageHTML(5)'), /<img onerror=/);
+});
+
+test('annual pages switch years, support income-only records and mask summary amounts', () => {
+  const c = setup();
+  c.sandbox.records = [record('a', '2025-06-07', 100000, 'income'), record('b', '2026-11-01', 700)];
+  c.run('state.data.records = records; state.profileName = "<test>"; openYearBill(); ybGo(-1)');
+  assert.match(c.element('yb-stage').innerHTML, /&lt;test&gt;/);
+  assert.equal(c.run('yb.page'), 0);
+  c.run('ybGo(3)');
+  assert.match(c.element('yb-stage').innerHTML, /只记录了支出/);
+  c.run('openYearBill("2025")');
+  assert.equal(c.run('yb.page'), 0);
+  assert.equal(c.run('yb.month'), 5);
+  for (let page = 0; page < 7; page++) {
+    assert.doesNotMatch(c.element('yb-stage').innerHTML, /NaN|undefined|Infinity/);
+    if (page === 5) assert.match(c.element('yb-stage').innerHTML, /最大一笔收入/);
+    c.run('ybGo(1)');
+  }
+  assert.equal(c.run('yb.page'), 6);
+  assert.match(c.element('yb-stage').innerHTML, /¥1,000.00/);
+  assert.doesNotMatch(c.run('yb.masked = true; ybPageHTML(6)'), /¥|1,000/);
+});
+
+test('annual entry hides for empty and future-only ledgers', () => {
+  const c = setup();
+  c.sandbox.records = [record('a', '2027-01-01')];
+  c.run('state.data.records = records; renderYbBanner()');
+  assert.ok(c.element('yb-banner').classList.contains('hidden'));
+  assert.equal(c.run('yearStats("2026").count'), 0);
+  c.run('records[0].date = todayStr(); renderYbBanner()');
+  assert.equal(c.element('yb-banner').classList.contains('hidden'), false);
+  assert.match(c.element('yb-banner').innerHTML, /2026/);
 });

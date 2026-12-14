@@ -3071,6 +3071,7 @@ function init() {
   });
   document.querySelectorAll('.back-btn').forEach(el =>
     el.addEventListener('click', () => {
+      if (el.dataset.parent) return openSub(el.dataset.parent);
       closeSub();
       window.scrollTo(0, 0);
     }));

@@ -308,6 +308,32 @@ test('calendar preference persists and multi-select exposes all monthly records'
   assert.equal(c.storage.get('ledger.monthly.layout'), 'list');
 });
 
+test('wallpaper and music open from settings and return there without affecting tab navigation', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const section = id => html.split('id="' + id + '"')[1].split('</section>')[0];
+  const c = setup();
+  const back = { dataset: {}, addEventListener(type, fn) { this[type] = fn; } };
+  c.sandbox.document.querySelectorAll = selector => selector === '.back-btn' ? [back] : [];
+  c.run('initWallpaper = initMusic = renderAll = renderSyncCard = initAutoSync = renderWallpaperStrip = () => {}; init();');
+  for (const page of ['view-background', 'view-music']) {
+    const entry = 'data-sub="' + page + '"';
+    assert.ok(section('view-settings').includes(entry));
+    assert.ok(!section('view-me').includes(entry));
+    back.dataset.parent = section(page).match(/data-parent="([^"]+)"/)[1];
+    c.run("openSub('view-settings'); openSub('" + page + "');");
+    assert.equal(c.element('view-settings').classList.contains('active'), false);
+    back.click();
+    assert.equal(c.run('openSubId'), 'view-settings');
+    assert.equal(c.element(page).classList.contains('active'), false);
+    delete back.dataset.parent;
+    back.click();
+    assert.equal(c.element('view-me').classList.contains('active'), true);
+    c.run("openSub('" + page + "'); switchTab('day');");
+    assert.equal(c.run('openSubId'), null);
+    assert.equal(c.element('view-settings').classList.contains('active'), false);
+  }
+});
+
 test('mobile calendar hides padding cells and the floating button is outside five navigation tabs', () => {
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
